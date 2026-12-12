@@ -134,6 +134,15 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
   <div class="card"><div class="sh"><h2>거리-시간 누적 진도</h2><div class="legend"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span></div></div><div class="fig" id="dtWrap"><svg id="dt" role="img" aria-label="날짜별 누적 굴진 거리"></svg></div></div>
 </div></section>
 
+<section class="band" id="ana"><div class="wrap two">
+  <div class="card"><div class="sh"><h2>상·하반 이격거리</h2><label class="mute" style="font-size:14px">경고 기준 <input id="sepLim" type="number" min="0" step="1" style="width:5em" placeholder="없음"> m</label></div>
+    <p class="mute" style="margin:0 0 6px;font-size:13px">같은 구간에서 상반 막장이 하반 막장보다 몇 m 앞서 있는지 날짜별로 보여 줍니다.</p>
+    <div class="fig" id="sepWrap"><svg id="sep" role="img" aria-label="날짜별 상하반 이격거리"></svg></div><div id="sepNow" class="mute" style="font-size:13px;margin-top:6px"></div></div>
+  <div class="card"><div class="sh"><h2>패턴별 평균 굴진 속도</h2></div>
+    <p class="mute" style="margin:0 0 8px;font-size:13px">기록의 도달 STA가 속한 지보패턴 기준입니다. 일평균은 7일 넘게 기록이 없던 기간을 빼고 계산하며, 잔여 연장과 예상 일수는 이 일평균으로 추정합니다.</p>
+    <div class="scroll"><table class="rt"><thead><tr><th>패턴</th><th>구분</th><th class="n">시공 연장(m)</th><th class="n">시공일</th><th class="n">m/시공일</th><th class="n">m/일</th><th class="n">잔여(m)</th><th class="n">예상(일)*</th></tr></thead><tbody id="rtb"></tbody></table></div><p class="mute" style="font-size:13px;margin:8px 0 0">* 잔여는 모든 구간의 남은 연장을 합친 값이고, 예상 일수는 한 막장이 그 속도로 혼자 굴진한다고 볼 때의 값입니다. 여러 막장이 동시에 굴진하면 더 짧아집니다.</p><p id="rtNone" class="mute" style="font-size:13px;margin:6px 0 0"></p></div>
+</div></section>
+
 <section class="band"><div class="wrap">
   <div class="sh"><h2>시공 기록</h2><div class="flt"><select id="qFace" aria-label="막장 필터"></select><select id="qPart" aria-label="상하반 필터"><option value="">상·하반 전체</option><option value="U">상반</option><option value="L">하반</option></select></div></div>
   <table class="stack"><thead><tr><th>시공일</th><th class="n">순번</th><th>막장</th><th>구분</th><th>시점 STA</th><th>도달 STA</th><th class="n">연장(m)</th><th>패턴</th><th class="n">지보(본)</th><th>보조공법</th><th>메모</th><th>관리</th></tr></thead><tbody id="tb"></tbody></table>
@@ -279,7 +288,7 @@ function drawDT(){
   if(!series.length){dt.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">시공 기록이 쌓이면 진도 곡선이 그려집니다</text>`;return}
   const dates=series.flatMap(s=>s.p.map(p=>p[0]));let d0=pd(dates.reduce((a,b)=>a<b?a:b));d0.setDate(d0.getDate()-1);const d1=pd(today())>pd(dates.reduce((a,b)=>a>b?a:b))?pd(today()):pd(dates.reduce((a,b)=>a>b?a:b));
   const ymax0=Math.max(...series.flatMap(s=>s.p.map(p=>p[1])))*1.08||10;const ys=[1,2,5,10,20,25,50,100,200,250,500,1000].find(s=>ymax0/s<=5)||1000;const ymax=Math.ceil(ymax0/ys)*ys;
-  const pl=50,pr=W<520?16:96,pt=14,pb=30,iw=W-pl-pr,ih=H-pt-pb;
+  const pl=50,pr=W<520?16:132,pt=14,pb=30,iw=W-pl-pr,ih=H-pt-pb;
   const X=d=>pl+(pd(d)-d0)/((d1-d0)||1)*iw,Y=v=>pt+ih-v/ymax*ih;
   let o='';for(let v=0;v<=ymax+1e-6;v+=ys){o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}m</text>`}
   const days=(d1-d0)/864e5,n=W<520?3:5;for(let i=0;i<=n;i++){const t=new Date(+d0+(d1-d0)*i/n);o+=`<text x="${X(ymd(t))}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t.getMonth()+1}/${t.getDate()}</text>`}
@@ -290,6 +299,55 @@ function drawDT(){
   labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<16)labs[i].y=labs[i-1].y+16;
   for(const l of labs)o+=`<text x="${pl+iw+6}" y="${l.y+4}" font-size="12" font-weight="700" fill="${l.col}">${esc(l.t)}</text>`;
   dt.innerHTML=o;
+}
+
+
+/* ---------- 상·하반 이격거리 ---------- */
+const sepSvg=$('#sep'),sepLim=$('#sepLim');sepLim.value=localStorage.getItem('sepLim')||'';
+sepLim.oninput=()=>{localStorage.setItem('sepLim',sepLim.value);drawSep()};
+function drawSep(){
+  const W=sepSvg.clientWidth,H=sepSvg.clientHeight;if(!W)return;const lim=parseFloat(sepLim.value);
+  const series=[];cfg.faces.forEach((f,fi)=>{const rs=recs.filter(r=>r.face===f.id).sort((a,b)=>a.date<b.date?-1:1);if(!rs.some(r=>r.part==='U')||!rs.some(r=>r.part==='L'))return;
+    const d=dirOf(f);let u=0,l=0;const by=new Map();for(const r of rs){const p=(r.to-f.start)*d;if(r.part==='U')u=Math.max(u,p);else l=Math.max(l,p);if(l>0)by.set(r.date,u-l)}
+    if(by.size)series.push({f,fi,p:[...by],u,l})});
+  const now=$('#sepNow');
+  if(!series.length){sepSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">상반과 하반 기록이 모두 있는 구간이 없습니다</text>`;now.textContent='';return}
+  const dates=series.flatMap(s=>s.p.map(p=>p[0]));let d0=pd(dates.reduce((a,b)=>a<b?a:b));d0.setDate(d0.getDate()-1);const dm=pd(dates.reduce((a,b)=>a>b?a:b)),d1=pd(today())>dm?pd(today()):dm;
+  const vals=series.flatMap(s=>s.p.map(p=>p[1]));if(Number.isFinite(lim))vals.push(lim);
+  let ymin=Math.min(0,...vals),ymax0=Math.max(...vals,1)*1.1;const ys=[1,2,5,10,20,25,50,100,200].find(s=>(ymax0-ymin)/s<=5)||200;const ymax=Math.ceil(ymax0/ys)*ys;ymin=Math.floor(ymin/ys)*ys;
+  const pl=50,pr=W<520?16:120,pt=14,pb=30,iw=W-pl-pr,ih=H-pt-pb;
+  const X=d=>pl+(pd(d)-d0)/((d1-d0)||1)*iw,Y=v=>pt+ih-(v-ymin)/((ymax-ymin)||1)*ih;
+  let o='';for(let v=ymin;v<=ymax+1e-6;v+=ys)o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}m</text>`;
+  const n=W<520?3:5;for(let i=0;i<=n;i++){const t=new Date(+d0+(d1-d0)*i/n);o+=`<text x="${X(ymd(t))}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t.getMonth()+1}/${t.getDate()}</text>`}
+  if(Number.isFinite(lim))o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="#c92a2a" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${pl+4}" y="${Y(lim)-5}" font-size="12" fill="#c92a2a">기준 ${m1(lim)}m</text>`;
+  const pal=['#e8590c','#1c5bbf','#2b8a3e','#862e9c','#c2255c','#0b7285','#5c940d','#495057'];const labs=[];
+  for(const s of series){const col=pal[s.fi%pal.length];let path='';for(const[d,v]of s.p)path+=(path?' L':'M')+`${X(d)} ${Y(v)}`;
+    o+=`<path d="${path}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    if(Number.isFinite(lim))for(const[d,v]of s.p)if(v>lim)o+=`<circle cx="${X(d)}" cy="${Y(v)}" r="3" fill="#c92a2a"/>`;
+    const[ld,lv]=s.p[s.p.length-1];o+=`<circle cx="${X(ld)}" cy="${Y(lv)}" r="3.5" fill="${col}"/>`;if(W>=520)labs.push({y:Y(lv),t:`${s.f.name} ${m1(lv)}m`,col})}
+  labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<16)labs[i].y=labs[i-1].y+16;
+  for(const l of labs)o+=`<text x="${pl+iw+6}" y="${l.y+4}" font-size="12" font-weight="700" fill="${l.col}">${esc(l.t)}</text>`;
+  sepSvg.innerHTML=o;
+  now.innerHTML='현재 '+series.map(s=>{const v=s.u-s.l;return `<span style="white-space:nowrap;margin-left:10px"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${pal[s.fi%pal.length]};margin-right:4px"></i>${esc(s.f.name)} <b>${m1(v)}m</b>${Number.isFinite(lim)&&v>lim?' <b style="color:#c92a2a">⚠ 기준 초과</b>':''}</span>`}).join('');
+}
+
+/* ---------- 패턴별 평균 굴진 속도 ---------- */
+function renderRate(){
+  const acc=new Map(),key=(pid,pt)=>pid+'|'+pt,get=(pid,pt)=>{const k=key(pid,pt);if(!acc.has(k))acc.set(k,{pid,pt,len:0,days:new Set(),cal:0,rem:0});return acc.get(k)};
+  for(const f of cfg.faces)for(const pt of['U','L']){
+    const rs=recs.filter(r=>r.face===f.id&&r.part===pt).sort((a,b)=>a.date<b.date?-1:1);let prev=null;
+    for(const r of rs){const z=zoneAt(r.to)||zoneAt((r.from+r.to)/2);if(!z)continue;const a=get(z.pid,pt);a.len+=Math.abs(r.to-r.from);a.days.add(r.date);
+      if(prev&&prev!==r.date){const g=(pd(r.date)-pd(prev))/864e5;if(g<=7)a.cal+=g}else if(!prev)a.cal+=1;prev=r.date}
+    const h=headOf(f,pt).sta,lo=Math.min(h,f.end),hi=Math.max(h,f.end);
+    for(const z of cfg.zones){const o=Math.min(hi,z.to)-Math.max(lo,z.from);if(o>0.01)get(z.pid,pt).rem+=o}}
+  const order=cfg.patterns.map(p=>p.id);
+  const all=[...acc.values()],rows=all.filter(a=>a.len>0).sort((a,b)=>order.indexOf(a.pid)-order.indexOf(b.pid)||(a.pt<b.pt?1:-1));
+  let tl={U:[0,0],L:[0,0]};
+  const out=rows.map(a=>{const p=pat(a.pid),nd=a.days.size,rd=nd?a.len/nd:null,rc=a.cal?a.len/a.cal:null,eta=rc&&a.rem?Math.ceil(a.rem/rc):null;
+    return `<tr><td class="pt"><span class="s"><i class="pd" style="background:${esc(p?.color||'#ccc')}"></i>${esc(p?.code||'?')}</span></td><td><b style="color:var(--${a.pt==='U'?'up':'lo'})">${PART[a.pt]}</b></td><td class="n">${a.len?m1(a.len):'–'}</td><td class="n">${nd||'–'}</td><td class="n">${rd!=null?rd.toFixed(2):'–'}</td><td class="n">${rc!=null?rc.toFixed(2):'–'}</td><td class="n">${a.rem?m1(a.rem):'–'}</td><td class="n">${eta??'–'}</td></tr>`}).join('');
+  $('#rtb').innerHTML=out||'<tr><td colspan="8" class="mute">패턴 구간과 시공 기록이 쌓이면 계산됩니다</td></tr>';
+  const none=all.filter(a=>!a.len&&a.rem>0.05&&a.pt==='U').sort((a,b)=>order.indexOf(a.pid)-order.indexOf(b.pid));
+  $('#rtNone').textContent=none.length?'아직 실적이 없는 패턴의 남은 연장(상반): '+none.map(a=>`${pat(a.pid)?.code||'?'} ${m1(a.rem)}m`).join(', '):'';
 }
 
 /* ---------- 기록 표 ---------- */
@@ -505,13 +563,13 @@ pop.addEventListener('click',async e=>{const t=e.target;
 
 /* ---------- 렌더 ---------- */
 function render(){
-  syncSelects();renderCards();drawStrip();drawDT();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
+  syncSelects();renderCards();drawStrip();drawDT();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
   if(!dirty){draft=null;renderEditor()}
   $('#sampleBar').hidden=!(cfg.sample||recs.some(r=>r.sample));
   const last=recs.reduce((a,r)=>r.date>a?r.date:a,'');
   $('#sub').textContent=`오늘 ${today()} · 기록 ${recs.length}건${last?` · 마지막 시공 ${last}`:''}`;
 }
-const ro=new ResizeObserver(()=>{drawStrip();drawDT()});ro.observe(sw.parentElement);ro.observe($('#dtWrap'));
+const ro=new ResizeObserver(()=>{drawStrip();drawDT();drawSep()});ro.observe(sw.parentElement);ro.observe($('#dtWrap'));ro.observe($('#sepWrap'));
 function status(t){const s=$('#status');s.hidden=!t;s.textContent=t||''}
 render();
 loadSheet(sheet==='A'?'A':'B');
