@@ -15,4 +15,6 @@ create policy docs_read on public.docs for select to anon, authenticated using (
 create policy docs_ins on public.docs for insert to anon, authenticated with check (true);
 create policy docs_upd on public.docs for update to anon, authenticated using (true) with check (true);
 create policy docs_del on public.docs for delete to anon, authenticated using (true);
-alter publication supabase_realtime add table public.docs;
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.docs to anon, authenticated;
+do $$ begin alter publication supabase_realtime add table public.docs; exception when duplicate_object then null; end $$;

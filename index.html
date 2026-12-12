@@ -333,7 +333,7 @@ document.querySelectorAll('input[name=part]').forEach(r=>r.onchange=()=>{fFrom.d
 fFrom.oninput=()=>{fFrom.dataset.auto='0';info()};fTo.oninput=info;
 function resetForm(){editId=null;$('#fTitle').textContent='시공 기록 입력';$('#fSubmit').textContent='저장';$('#fCancel').hidden=true;fTo.value='';fCount.value='';fAux.checked=false;$('#fAuxN').value='';$('#fAuxNL').hidden=true;fMemo.value='';fFrom.dataset.auto='1';autoFrom();info()}
 $('#fCancel').onclick=()=>{resetForm();fMsg.textContent=''};
-function errText(e){const c=e?.code;return c==='invalid_argument'?'저장할 권한이 없거나 값이 올바르지 않습니다.':c==='quota_exceeded'?'저장 공간이 가득 찼습니다. 오래된 기록을 정리해 주세요.':'지금 저장할 수 없습니다. 잠시 후 다시 시도하세요.'}
+function errText(e){const c=e?.code;return c==='invalid_argument'?'저장할 권한이 없거나 값이 올바르지 않습니다.':c==='quota_exceeded'?'저장 공간이 가득 찼습니다. 오래된 기록을 정리해 주세요.':'지금 저장할 수 없습니다. 잠시 후 다시 시도하세요.'+(window.dbReady&&e?.message?` (${e.code||''} ${e.message})`:'')}
 $('#f').onsubmit=async e=>{e.preventDefault();
   if(!db){fMsg.textContent='저장소에 연결되지 않아 저장할 수 없습니다.';return}
   const f=faceById(fFace.value);if(!f){fMsg.textContent='막장을 선택하세요.';return}
