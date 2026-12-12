@@ -520,7 +520,7 @@ $('#xOut').onclick=async()=>{const out={config:cfg,records:recs.map(r=>({...r}))
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();m.textContent=`기록 ${recs.length}건을 내보냈습니다.`};
 $('#xIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('#xMsg');if(!db){m.textContent='저장소에 연결되지 않았습니다.';return}
   let d;try{d=JSON.parse(await f.text())}catch{m.textContent='JSON 파일을 읽을 수 없습니다.';return}
-  const rs=Array.isArray(d?.records)?d.records:[];if(!d?.config&&!rs.length){m.textContent='가져올 데이터가 없습니다.';return}
+  const rs=Array.isArray(d?.records)?d.records:[];if(!d?.config&&!rs.length){m.textContent=`가져올 데이터가 없습니다. (파일 ${f.name}, ${f.size}바이트, 항목: ${Object.keys(d||{}).slice(0,5).join(', ')||'없음'})`;return}
   if(!confirmImport(rs.length))return;
   let n=0;try{if(d.config)await db.doc('config/main').set({faces:d.config.faces||[],patterns:d.config.patterns||[],zones:d.config.zones||[],changes:d.config.changes||[]});
     for(const r of rs){const{id,...data}=r;if(!id)continue;await db.collection('records').doc(id).set(data);n++;if(n%20===0)m.textContent=`가져오는 중… ${n}/${rs.length}`}
