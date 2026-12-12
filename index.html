@@ -131,7 +131,10 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
     <div class="acts"><button class="btn pri" id="fSubmit" type="submit">저장</button><button type="button" class="btn" id="fCancel" hidden>수정 취소</button></div>
     <p id="fMsg" class="msg" role="status"></p>
   </form>
-  <div class="card"><div class="sh"><h2>거리-시간 누적 진도</h2><div class="legend"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span></div></div><div class="fig" id="dtWrap"><svg id="dt" role="img" aria-label="날짜별 누적 굴진 거리"></svg></div></div>
+  <div style="display:grid;gap:20px;min-width:0"><div class="card"><div class="sh"><h2>거리-시간 누적 진도</h2><div class="legend"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span></div></div><div class="fig" id="dtWrap"><svg id="dt" role="img" aria-label="날짜별 누적 굴진 거리"></svg></div></div>
+  <div class="card"><div class="sh"><h2>굴진 속도 (m/일)</h2><label class="mute" style="font-size:14px;display:flex;align-items:center;gap:6px;margin:0">평균 구간 <select id="spdWin" style="width:auto;padding:4px 8px;min-height:0"><option value="1">1일</option><option value="7">7일</option><option value="14">14일</option></select></label></div>
+    <p class="mute" style="margin:0 0 6px;font-size:13px">위 누적 진도 곡선을 날짜로 미분한 값입니다. 날마다 튀는 값을 줄이려고 선택한 기간의 이동평균으로 보여 줍니다.</p>
+    <div class="fig" id="spdWrap" style="min-height:260px"><svg id="spd" role="img" aria-label="날짜별 굴진 속도"></svg></div></div></div>
 </div></section>
 
 <section class="band" id="ana"><div class="wrap two">
@@ -301,6 +304,30 @@ function drawDT(){
   dt.innerHTML=o;
 }
 
+/* ---------- 굴진 속도 (누적 진도의 미분) ---------- */
+const spdSvg=$('#spd'),spdWin=$('#spdWin');spdWin.value=localStorage.getItem('spdWin')||'7';
+spdWin.onchange=()=>{localStorage.setItem('spdWin',spdWin.value);drawSpd()};
+function drawSpd(){
+  const W=spdSvg.clientWidth,H=spdSvg.clientHeight;if(!W)return;const win=+spdWin.value||7;
+  const series=[];cfg.faces.forEach((f,fi)=>['U','L'].forEach(pt=>{const rs=recs.filter(r=>r.face===f.id&&r.part===pt).sort((a,b)=>a.date<b.date?-1:1);if(!rs.length)return;const d=dirOf(f);let best=0;const by=new Map();for(const r of rs){best=Math.max(best,(r.to-f.start)*d);by.set(r.date,best)}
+    const t0=pd(rs[0].date);t0.setDate(t0.getDate()-1);const tN=pd(rs[rs.length-1].date);const cum=[];let c=0;for(const t=new Date(t0);t<=tN;t.setDate(t.getDate()+1)){const k=ymd(t);if(by.has(k))c=by.get(k);cum.push([k,c])}
+    const p=[];for(let i=1;i<cum.length;i++){const j=Math.max(0,i-win);p.push([cum[i][0],(cum[i][1]-cum[j][1])/(i-j)])}
+    if(p.length)series.push({f,fi,pt,p})}));
+  if(!series.length){spdSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">시공 기록이 쌓이면 속도 그래프가 그려집니다</text>`;return}
+  const dates=series.flatMap(s=>s.p.map(p=>p[0]));let d0=pd(dates.reduce((a,b)=>a<b?a:b));d0.setDate(d0.getDate()-1);const dm=pd(dates.reduce((a,b)=>a>b?a:b)),d1=pd(today())>dm?pd(today()):dm;
+  const ymax0=Math.max(...series.flatMap(s=>s.p.map(p=>p[1])),0.5)*1.1;const ys=[0.5,1,2,2.5,5,10,20,25,50].find(s=>ymax0/s<=5)||50;const ymax=Math.ceil(ymax0/ys)*ys;
+  const pl=50,pr=W<520?16:132,pt=14,pb=30,iw=W-pl-pr,ih=H-pt-pb;
+  const X=d=>pl+(pd(d)-d0)/((d1-d0)||1)*iw,Y=v=>pt+ih-v/ymax*ih;
+  let o='';for(let v=0;v<=ymax+1e-6;v+=ys)o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${m1(v)}</text>`;
+  const n=W<520?3:5;for(let i=0;i<=n;i++){const t=new Date(+d0+(d1-d0)*i/n);o+=`<text x="${X(ymd(t))}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t.getMonth()+1}/${t.getDate()}</text>`}
+  const labs=[];
+  for(const s of series){const col=s.pt==='U'?'var(--up)':'var(--lo)';const dash=s.fi%2?'stroke-dasharray="6 4"':'';let path='';for(const[d,v]of s.p)path+=(path?' L':'M')+`${X(d)} ${Y(v)}`;
+    o+=`<path d="${path}" fill="none" stroke="${col}" stroke-width="${win===1?1.6:2.2}" ${dash} stroke-linejoin="round"/>`;const[ld,lv]=s.p[s.p.length-1];o+=`<circle cx="${X(ld)}" cy="${Y(lv)}" r="3.5" fill="${col}"/>`;
+    if(W>=520)labs.push({y:Y(lv),t:`${cfg.faces.length>1?s.f.name+' ':''}${PART[s.pt]} ${m1(lv)}m/일`,col})}
+  labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<16)labs[i].y=labs[i-1].y+16;
+  for(const l of labs)o+=`<text x="${pl+iw+6}" y="${l.y+4}" font-size="12" font-weight="700" fill="${l.col}">${esc(l.t)}</text>`;
+  spdSvg.innerHTML=o;
+}
 
 /* ---------- 상·하반 이격거리 ---------- */
 const sepSvg=$('#sep'),sepLim=$('#sepLim');sepLim.value=localStorage.getItem('sepLim')||'';
@@ -563,13 +590,13 @@ pop.addEventListener('click',async e=>{const t=e.target;
 
 /* ---------- 렌더 ---------- */
 function render(){
-  syncSelects();renderCards();drawStrip();drawDT();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
+  syncSelects();renderCards();drawStrip();drawDT();drawSpd();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
   if(!dirty){draft=null;renderEditor()}
   $('#sampleBar').hidden=!(cfg.sample||recs.some(r=>r.sample));
   const last=recs.reduce((a,r)=>r.date>a?r.date:a,'');
   $('#sub').textContent=`오늘 ${today()} · 기록 ${recs.length}건${last?` · 마지막 시공 ${last}`:''}`;
 }
-const ro=new ResizeObserver(()=>{drawStrip();drawDT();drawSep()});ro.observe(sw.parentElement);ro.observe($('#dtWrap'));ro.observe($('#sepWrap'));
+const ro=new ResizeObserver(()=>{drawStrip();drawDT();drawSpd();drawSep()});ro.observe(sw.parentElement);ro.observe($('#dtWrap'));ro.observe($('#sepWrap'));ro.observe($('#spdWrap'));
 function status(t){const s=$('#status');s.hidden=!t;s.textContent=t||''}
 render();
 loadSheet(sheet==='A'?'A':'B');
