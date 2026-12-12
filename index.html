@@ -67,6 +67,7 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 .tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tb select{width:auto;margin:0}
 .seg3{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
 .seg3 button{font:inherit;font-size:14px;min-height:40px;min-width:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.stot{font-size:12px;opacity:.8;margin-left:6px;font-weight:400}
 .seg3 button+button{border-left:1px solid var(--line)}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg3 button[data-dpart=U][aria-pressed=true]{background:var(--up);color:#fff}.seg3 button[data-dpart=L][aria-pressed=true]{background:var(--lo);color:#fff}
 .dv{position:relative;height:clamp(320px,56vh,600px);background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
@@ -97,7 +98,7 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
 <section class="band" id="dwg"><div class="wrap">
   <div class="sh"><h2>도면에서 오늘 지보 입력</h2>
     <div class="tb">
-      <div class="seg3" role="group" aria-label="도면 시트"><button type="button" data-sheet="A">부강</button><button type="button" data-sheet="B">산하</button></div>
+      <div class="seg3" role="group" aria-label="도면 시트"><button type="button" data-sheet="A">부강<small class="stot" id="totA"></small></button><button type="button" data-sheet="B">산하<small class="stot" id="totB"></small></button></div>
       <div class="seg3" role="group" aria-label="상반 하반"><button type="button" data-dpart="U" aria-pressed="true">상반</button><button type="button" data-dpart="L">하반</button></div>
       <select id="djump" aria-label="막장으로 이동"></select>
       <div class="seg3" role="group" aria-label="확대"><button type="button" id="zout" aria-label="축소">−</button><button type="button" id="zin" aria-label="확대">+</button><button type="button" id="zall">전체</button></div>
@@ -151,8 +152,13 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
 
 <section class="band"><div class="wrap">
   <div class="sh"><h2>시공 기록</h2><div class="flt"><select id="qFace" aria-label="막장 필터"></select><select id="qPart" aria-label="상하반 필터"><option value="">상·하반 전체</option><option value="U">상반</option><option value="L">하반</option></select></div></div>
-  <table class="stack"><thead><tr><th>시공일</th><th class="n">순번</th><th>막장</th><th>구분</th><th>시점 STA</th><th>도달 STA</th><th class="n">연장(m)</th><th>패턴</th><th class="n">지보(본)</th><th>보조공법</th><th>메모</th><th>관리</th></tr></thead><tbody id="tb"></tbody></table>
+  <table class="stack"><thead><tr><th>시공일</th><th>막장</th><th>구분</th><th>시점 STA</th><th>도달 STA</th><th class="n">연장(m)</th><th>패턴</th><th class="n">지보(본)</th><th>보조공법</th><th>메모</th><th>관리</th></tr></thead><tbody id="tb"></tbody></table>
   <div class="acts"><button id="more" class="btn" type="button" hidden>더 보기</button><span id="tsum" class="mute"></span></div>
+  <details id="axFix" style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">강관 위치 맞추기 (검측 목록 붙여넣기)</summary>
+    <p class="mute" style="font-size:14px">CPMS 검측 목록(보조공법)을 그대로 복사해 붙여넣으면, 적힌 STA마다 그 위치를 지나는 상반 기록을 찾아 강관 위치를 정확히 그 STA로 지정합니다. 저장 전에 아래 미리보기에서 확인할 수 있습니다.</p>
+    <textarea id="axTxt" rows="6" style="width:100%;font:inherit;font-size:14px" placeholder="예: 완료 시공 2026-11-30 ... 본선터널 5구간(상반) 환기구4번 인기(현), 5+308.9"></textarea>
+    <div class="acts"><button class="btn sm" type="button" id="axChk">미리보기</button><button class="btn pri sm" type="button" id="axGo" hidden>강관 위치 저장</button></div>
+    <div id="axOut" style="font-size:14px"></div></details>
 </div></section>
 
 <section class="band alt setp" id="settings" hidden role="dialog" aria-modal="true" aria-label="설정"><div class="wrap">
@@ -204,6 +210,7 @@ const chgAt=x=>cfg.changes.find(c=>x>=c.from&&x<c.to);
 const fLong=f=>f.desc?`${f.name} ${f.desc}`:f.name;
 const auxOf=z=>{if(!z)return null;const n=+z.auxN||0;if(z.aux)return{name:z.aux,int:+z.auxInt||0,n};const p=pat(z.pid);return p&&p.aux?{name:p.aux,int:+p.auxInt||0,n}:null};
 const angOf=nm=>{const m=String(nm||'').match(/(\d{2,3})\s*°/);return m?m[1]+'°':''};
+const auxPos=r=>r.aux&&r.part==='U'?(Array.isArray(r.auxAt)&&r.auxAt.length?r.auxAt.map(Number).filter(Number.isFinite):[r.from]):[];
 const auxLabel=(r)=>{const ax=auxOf(zoneAt(r.to));const a=angOf(ax?.name),n=+r.auxN||ax?.n||0;return [a,n?n+'본':''].filter(Boolean).join(' ')};
 const spOf=(p,part)=>p?(part==='L'?(+p.spacingL||+p.spacing):+p.spacing):null;
 function spAt(x,part){const z=zoneAt(x),c=chgAt(x);let p=z?pat(z.pid):null,s=null;if(c){if(c.pid&&pat(c.pid))p=pat(c.pid);const v=num(part==='L'?c.spacingL:c.spacing);if(v>0)s=v}if(s==null)s=spOf(p,part);if(!p&&!s)return null;return{p,s,c,z,ds:z?spOf(pat(z.pid),part):null}}
@@ -213,7 +220,7 @@ function nextAux(f){
   const z=zoneAt(h+d*0.001),ax=auxOf(z);
   let res=null;
   if(ax&&ax.int>0){
-    const froms=recs.filter(r=>r.face===f.id&&r.part==='U'&&r.aux&&r.from>=z.from-1e-6&&r.from<=z.to+1e-6).map(r=>r.from);
+    const froms=recs.filter(r=>r.face===f.id).flatMap(auxPos).filter(x=>x>=z.from-1e-6&&x<=z.to+1e-6);
     const entry=d>0?z.from:z.to;
     const nx=froms.length?(d>0?Math.max(...froms):Math.min(...froms))+d*ax.int:entry;
     res={sta:nx,rem:(nx-h)*d,name:ax.name,code:pat(z.pid)?.code||''};
@@ -273,7 +280,7 @@ function drawStrip(){
       for(const r of rs){const x1=X(Math.min(r.from,r.to)),w=Math.max(1.2,X(Math.max(r.from,r.to))-x1);const c=cover(r.from,r.to,pt);
         tips.push(`${f.name} ${PART[pt]} · ${r.date}\n${sta(r.from)} → ${sta(r.to)} (${m1(Math.abs(r.to-r.from))}m)\n${c.ps.map(p=>p.code).join(', ')||'패턴 미지정'}${c.cs.length?' (변경 구간 포함)':''} · 지보 ${r.count??c.count}본${r.aux?'\n보조공법 시공':''}${r.memo?'\n'+r.memo:''}`);
         o+=`<rect data-t="${tips.length-1}" x="${x1}" y="${yy}" width="${w}" height="22" fill="${col}" ${thin?'stroke="var(--card)" stroke-width=".6"':''}/>`;
-        if(r.aux&&pt==='U'){const ax=X(r.from);o+=`<path d="M${ax-4} ${yy-7} h8 l-4 6z" fill="var(--ink)"/>`}}
+        for(const p of auxPos(r)){const ax=X(p);o+=`<path d="M${ax-4} ${yy-7} h8 l-4 6z" fill="var(--ink)"/>`}}
       const h=headOf(f,pt);const hx=X(h.sta);
       o+=`<line x1="${hx}" x2="${hx}" y1="${yy-2}" y2="${yy+24}" stroke="var(--ink)" stroke-width="2"/>`;
       const ahead=d>0?b-hx:hx-a,behind=d>0?hx-a:b-hx;let tx,an,fc='var(--ink)';
@@ -402,9 +409,9 @@ function renderTable(){
   const qf=$('#qFace').value,qp=$('#qPart').value;
   const rs=recs.filter(r=>(!qf||r.face===qf)&&(!qp||r.part===qp)).sort((a,b)=>a.date===b.date?((b.at||'')>(a.at||'')?1:-1):(a.date<b.date?1:-1));
   const tb=$('#tb');
-  if(!rs.length){tb.innerHTML=`<tr><td colspan="12" class="empty">${recs.length?'조건에 맞는 기록이 없습니다':'아직 시공 기록이 없습니다. 위 입력 폼에서 첫 기록을 남겨 보세요.'}</td></tr>`;$('#more').hidden=true;$('#tsum').textContent='';return}
+  if(!rs.length){tb.innerHTML=`<tr><td colspan="11" class="empty">${recs.length?'조건에 맞는 기록이 없습니다':'아직 시공 기록이 없습니다. 위 입력 폼에서 첫 기록을 남겨 보세요.'}</td></tr>`;$('#more').hidden=true;$('#tsum').textContent='';return}
   tb.innerHTML=rs.slice(0,shown).map(r=>{const f=faceById(r.face);const c=cover(r.from,r.to,r.part);const ax=auxOf(zoneAt((r.from+r.to)/2));
-    return `<tr><td class="s">${esc(r.date)}</td><td class="n">${esc(seqTxt(r))}</td><td>${esc(f?.name||'삭제된 막장')}</td><td><b style="color:var(--${r.part==='U'?'up':'lo'})">${PART[r.part]||''}</b></td><td class="s">${sta(r.from)}</td><td class="s">${sta(r.to)}</td><td class="n">${m1(Math.abs(r.to-r.from))}</td><td class="pt">${c.ps.map(p=>`<span class="s"><i class="pd" style="background:${esc(p.color)}"></i>${esc(p.code)}</span>`).join(' ')}${c.cs.length?' <span class="tag w">변경</span>':''}</td><td class="n">${esc(r.count??c.count)}</td><td>${r.aux?esc((ax?.name||'시공')+(r.auxN||ax?.n?` · ${r.auxN||ax.n}본${r.auxN?'':'(설계)'}`:'')):''}</td><td class="memo" title="${esc(r.memo||'')}">${esc(r.memo||'')}</td><td class="s"><button class="btn sm" type="button" data-e="${esc(r.id)}">수정</button> <button class="btn sm del" type="button" data-d="${esc(r.id)}">삭제</button></td></tr>`}).join('');
+    return `<tr><td class="s">${esc(r.date)}</td><td>${esc(f?.name||'삭제된 막장')}</td><td><b style="color:var(--${r.part==='U'?'up':'lo'})">${PART[r.part]||''}</b></td><td class="s">${sta(r.from)}</td><td class="s">${sta(r.to)}</td><td class="n">${m1(Math.abs(r.to-r.from))}</td><td class="pt">${c.ps.map(p=>`<span class="s"><i class="pd" style="background:${esc(p.color)}"></i>${esc(p.code)}</span>`).join(' ')}${c.cs.length?' <span class="tag w">변경</span>':''}</td><td class="n">${esc(r.count??c.count)}</td><td>${r.aux?esc((ax?.name||'시공')+(r.auxN||ax?.n?` · ${r.auxN||ax.n}본${r.auxN?'':'(설계)'}`:'')):''}</td><td class="memo" title="${esc(r.memo||'')}">${esc(r.memo||'')}</td><td class="s"><button class="btn sm" type="button" data-e="${esc(r.id)}">수정</button> <button class="btn sm del" type="button" data-d="${esc(r.id)}">삭제</button></td></tr>`}).join('');
   $('#more').hidden=rs.length<=shown;
   const tl=rs.reduce((s,r)=>s+Math.abs(r.to-r.from),0),tc=rs.reduce((s,r)=>s+(+(r.count??cover(r.from,r.to,r.part).count)||0),0);
   $('#tsum').textContent=`${rs.length}건 · 연장 ${m1(tl)}m · 지보 ${tc.toLocaleString('ko-KR')}본`;
@@ -449,7 +456,7 @@ $('#f').onsubmit=async e=>{e.preventDefault();
   if((b-a)*dirOf(f)<=0){fMsg.textContent='도달 STA가 굴진 방향과 맞지 않습니다.';return}
   if(!fDate.value){fMsg.textContent='시공일을 입력하세요.';return}
   const c=cover(a,b,pt);const old=editId?recs.find(r=>r.id===editId):null;
-  const rec={face:f.id,part:pt,date:fDate.value,from:a,to:b,count:fCount.value===''?c.count:Math.max(0,Math.round(+fCount.value)),aux:fAux.checked,memo:fMemo.value.trim(),at:old?.at||new Date().toISOString()};if(fAux.checked&&$('#fAuxN').value!=='')rec.auxN=Math.max(0,Math.round(+$('#fAuxN').value));if(old?.seq!=null)rec.seq=old.seq;
+  const rec={face:f.id,part:pt,date:fDate.value,from:a,to:b,count:fCount.value===''?c.count:Math.max(0,Math.round(+fCount.value)),aux:fAux.checked,memo:fMemo.value.trim(),at:old?.at||new Date().toISOString()};if(fAux.checked&&$('#fAuxN').value!=='')rec.auxN=Math.max(0,Math.round(+$('#fAuxN').value));if(old?.seq!=null)rec.seq=old.seq;if(rec.aux&&pt==='U')rec.auxAt=old?.aux&&Array.isArray(old.auxAt)&&old.auxAt.length&&old.from===a?old.auxAt:[a];
   if(old?.sample)rec.sample=true;
   $('#fSubmit').disabled=true;
   try{await (editId?db.collection('records').doc(editId):db.collection('records').doc()).set(rec);fMsg.textContent=`${editId?'수정':'저장'}했습니다: ${f.name} ${PART[pt]} ${sta(a)} → ${sta(b)} (지보 ${rec.count}본)`;resetForm()}
@@ -540,13 +547,14 @@ async function loadSheet(k){sheet=k;try{localStorage.setItem('tsheet',k)}catch{}
     if(!dsrc[k]){const t=await (await fetch('sheet'+k+'.svg')).text();dsrc[k]=t.slice(t.indexOf('>')+1,t.lastIndexOf('</svg>'))}
     dbg.innerHTML=dsrc[k];L.hidden=true;syncJump();const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}else{const S=SH[k];viewAt(S.W/2,S.H/2,dv.clientWidth/S.W)}drawOv();
   }catch(e){L.textContent='도면을 불러오지 못했습니다. 새로고침해 주세요.'}}
+function sheetTotals(){for(const k of['A','B']){const n={U:0,L:0};for(const r of recs){const f=faceById(r.face);if(!f||sheetFor(f)!==k||!n.hasOwnProperty(r.part))continue;n[r.part]+=+(r.count??cover(r.from,r.to,r.part).count)||0}const el=$('#tot'+k);if(el)el.textContent=` 상반 ${n.U.toLocaleString('ko-KR')} · 하반 ${n.L.toLocaleString('ko-KR')}본`}}
 function drawOv(){if(!SH||!SH[sheet]||!dbg.firstChild)return;const S=SH[sheet],td=today();let o='';LBL=[];HL=[];STL=[];
   for(const c of cfg.changes){const x=SX(c.from),w=c.to-c.from,[a]=bandOf('U'),[,b]=bandOf('L');o+=`<rect x="${x}" y="${a-2}" width="${w}" height="${b-a+4}" fill="none" stroke="#9a3b00" stroke-dasharray="4 3" class="nss" stroke-width="1.5"/>`}
   for(const f of cfg.faces.filter(f=>sheetFor(f)===sheet)){const d=dirOf(f);
     for(const pt of['U','L']){const[b0,b1]=bandOf(pt),col=pt==='U'?'#e2560b':'#1d5bb8';const rs=recs.filter(r=>r.face===f.id&&r.part===pt);
       for(const r of rs){o+=`<rect x="${SX(Math.min(r.from,r.to))}" y="${b0}" width="${Math.abs(r.to-r.from)}" height="${b1-b0}" fill="${col}" fill-opacity="${r.date===td?.8:.35}"/>`}
       for(const r of rs)STL.push({v:r.to,pt,d:r.date});
-      for(const r of rs){LBL.push({v:r.to,pt,q:seqTxt(r),d:r.date.slice(5).replace('-','.')});if(r.aux&&pt==='U')LBL.push({v:r.from,pt,aux:true,al:auxLabel(r)})}
+      for(const r of rs){for(const p of auxPos(r))LBL.push({v:p,pt,aux:true,al:auxLabel(r)})}
       const h=headOf(f,pt).sta;
       if(rs.length){const tk=S.ticks[pt].filter(t=>(t-f.start)*d>=-0.02&&(h-t)*d>=-0.02);if(tk.length)o+=`<path d="${tk.map(t=>`M${SX(t)} ${b0}V${b1}`).join('')}" stroke="${pt==='U'?'#8a2f00':'#0c3577'}" class="nss" stroke-width="1.6"/>`}
       const hx=SX(h);o+=`<line x1="${hx}" x2="${hx}" y1="${b0-(pt==='U'?6:0)}" y2="${b1+(pt==='L'?6:0)}" stroke="${col}" class="nss" stroke-width="3"/>`;
@@ -560,7 +568,7 @@ function facesAt(v){return cfg.faces.filter(f=>sheetFor(f)===sheet&&v>=Math.min(
 function hover(e){if(!SH||!vb)return;const p=toSvg(e),pt=partAt(p.y)||dpart,v=snap(XS(p.x),pt),r=dv.getBoundingClientRect();
   const e0=spAt(v+0.001,pt)||spAt(v-0.001,pt);const rc=recs.find(x=>x.part===pt&&v>=Math.min(x.from,x.to)-0.02&&v<=Math.max(x.from,x.to)+0.02&&sheetFor(faceById(x.face)||{start:0,end:0})===sheet);
   const[b0]=bandOf('U'),[,b1]=bandOf('L');const c=$('#dcur');if(c)c.innerHTML=`<line x1="${SX(v)}" x2="${SX(v)}" y1="${b0-10}" y2="${b1+10}" stroke="#111" stroke-dasharray="2 2" class="nss" stroke-width="1"/>`;
-  dtip.textContent=`${sta(v)} · ${PART[pt]}${e0?.p?` · ${e0.p.code} ${m1(e0.s)}m${e0.c?' (변경)':''}`:''}${rc?`\n${seqTxt(rc)?'#'+seqTxt(rc)+' · ':''}${rc.date} 시공됨`:''}`;dtip.hidden=false;
+  dtip.textContent=`${sta(v)} · ${PART[pt]}${e0?.p?` · ${e0.p.code} ${m1(e0.s)}m${e0.c?' (변경)':''}`:''}${rc?`\n${rc.date} 시공됨`:''}`;dtip.hidden=false;
   let x=e.clientX-r.left+14,y=e.clientY-r.top+16;if(x+dtip.offsetWidth>r.width)x=e.clientX-r.left-dtip.offsetWidth-14;if(y+dtip.offsetHeight>r.height)y=e.clientY-r.top-dtip.offsetHeight-12;dtip.style.left=x+'px';dtip.style.top=y+'px'}
 const ptrs=new Map();let drag=null,moved=false;
 dsvg.addEventListener('pointerdown',e=>{if(!vb)return;autoFocus=false;dsvg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===1){moved=false;drag={vb:{...vb},x:e.clientX,y:e.clientY}}else if(ptrs.size===2){const[a,b]=[...ptrs.values()];moved=true;drag={pinch:{d:Math.hypot(a.x-b.x,a.y-b.y)||1,vb:{...vb},cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}}});
@@ -588,14 +596,14 @@ function tapAt(e){if(!SH)return;dtip.hidden=true;const p=toSvg(e);const pt=partA
   if(!fs.length){popCtx=null;pop.innerHTML=`<h3>${sta(v)}</h3><p class="mute">설정된 막장 구간 밖입니다.</p><div class="acts"><button class="btn sm" type="button" data-pc>닫기</button></div>`;placePop(e);return}
   const f=fs.find(f=>(v-headOf(f,pt).sta)*dirOf(f)>0.02)||fs[0],d=dirOf(f),h=headOf(f,pt).sta;
   if((v-h)*d<=0.02){const rc=recs.filter(x=>x.face===f.id&&x.part===pt&&v>=Math.min(x.from,x.to)-0.02&&v<=Math.max(x.from,x.to)+0.02);popCtx=null;
-    pop.innerHTML=`<h3>${esc(f.name)} · ${PART[pt]}</h3><p class="big">${sta(v)}</p>${rc.length?rc.map(x=>`<p>${seqTxt(x)?'#'+esc(seqTxt(x))+' · ':''}${esc(x.date)} 시공 · ${sta(x.from)}→${sta(x.to)} · ${esc(x.count)}본${x.memo?' · '+esc(x.memo):''}</p>`).join(''):`<p class="mute">현재 ${PART[pt]} 막장(${sta(h)}) 뒤쪽 위치입니다.</p>`}<div class="acts">${rc[0]?`<button class="btn sm" type="button" data-pe="${esc(rc[0].id)}">기록 수정</button>`:''}<button class="btn sm" type="button" data-pc>닫기</button></div>`;placePop(e);return}
+    pop.innerHTML=`<h3>${esc(f.name)} · ${PART[pt]}</h3><p class="big">${sta(v)}</p>${rc.length?rc.map(x=>`<p>${esc(x.date)} 시공 · ${sta(x.from)}→${sta(x.to)} · ${esc(x.count)}본${x.memo?' · '+esc(x.memo):''}</p>`).join(''):`<p class="mute">현재 ${PART[pt]} 막장(${sta(h)}) 뒤쪽 위치입니다.</p>`}<div class="acts">${rc[0]?`<button class="btn sm" type="button" data-pe="${esc(rc[0].id)}">기록 수정</button>`:''}<button class="btn sm" type="button" data-pc>닫기</button></div>`;placePop(e);return}
   const S=SH[sheet],first=!recs.some(x=>x.face===f.id&&x.part===pt);let n=S.ticks[pt].filter(t=>(t-h)*d>0.05&&(v-t)*d>=-0.05).length;if(first&&S.ticks[pt].some(t=>Math.abs(t-f.start)<0.05)&&Math.abs(h-f.start)<0.05)n+=1;
   const c=cover(h,v,pt),ax=auxOf(zoneAt(h+d*0.001));let w='';
   if(pt==='L'){const U=headOf(f,'U').sta;if((v-U)*d>0.02)w+=`<p class="w">상반 막장(${sta(U)})보다 앞서 있습니다.</p>`}
   for(const cc of c.cs)w+=`<p class="w">변경 구간 ${sta(cc.from)}~${sta(cc.to)} 포함 (${esc(cc.reason||'')})</p>`;
   popCtx={f,pt,from:h,to:v};
   pop.innerHTML=`<h3>${esc(f.name)} · <span style="color:var(--${pt==='U'?'up':'lo'})">${PART[pt]}</span></h3><p>${sta(h)} → <span class="big">${sta(v)}</span></p><p class="mute">${m1(Math.abs(v-h))}m · ${c.ps.map(p=>esc(p.code)).join(', ')||'패턴 미지정'}</p>${w}
-   <div class="row2"><label>시공일<input type="date" id="pDate" value="${today()}"></label><label>지보 수(본)<input type="number" id="pCnt" min="0" step="1" value="${n||c.count}"></label></div><label>시공 순번 (시작)<input type="number" id="pSeq" min="1" step="1" value="${nextSeq(f,pt)}"></label>
+   <div class="row2"><label>시공일<input type="date" id="pDate" value="${today()}"></label><label>지보 수(본)<input type="number" id="pCnt" min="0" step="1" value="${n||c.count}"></label></div>
    ${pt==='U'?`<label class="chk" style="margin-top:6px"><input type="checkbox" id="pAux" onchange="document.getElementById('pAuxNL').hidden=!this.checked"><span>${esc(ax?ax.name:'강관 보강')} 시공 (${sta(h)}에서)</span></label><label id="pAuxNL" hidden>강관 본수 (실제)<input type="number" id="pAuxN" min="0" step="1" placeholder="${ax?.n?'설계 '+ax.n+'본':'설계값'}"></label>`:''}
    <label>메모<input id="pMemo" maxlength="200" autocomplete="off"></label>
    <div class="acts"><button class="btn pri sm" type="button" data-ps>저장</button><button class="btn sm" type="button" data-pc>취소</button></div><p class="msg" id="pMsg"></p>`;placePop(e)}
@@ -605,12 +613,37 @@ pop.addEventListener('click',async e=>{const t=e.target;
   const pe=t.closest('[data-pe]');if(pe){pop.hidden=true;const b=document.querySelector(`#tb [data-e="${CSS.escape(pe.dataset.pe)}"]`);if(b)b.click();return}
   if(t.closest('[data-ps]')&&popCtx){if(!db){$('#pMsg').textContent='저장소에 연결되지 않았습니다.';return}
     const{f,pt,from,to}=popCtx;const date=$('#pDate').value;if(!date){$('#pMsg').textContent='시공일을 넣어 주세요.';return}
-    const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};const sq=$('#pSeq').value;if(sq!=='')rec.seq=Math.round(+sq);const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
+    const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};if(rec.aux)rec.auxAt=[from];const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
     t.disabled=true;try{await db.collection('records').doc().set(rec);pop.hidden=true;toast(`${f.name.split(' ')[0]} ${PART[pt]} ${sta(from)}→${sta(to)} · ${rec.count}본 저장`)}catch(err){$('#pMsg').textContent=errText(err)}finally{t.disabled=false}}});
+
+/* ---------- 강관 위치 맞추기 ---------- */
+let axPlan=null;
+$('#axChk').onclick=()=>{
+  const lines=$('#axTxt').value.split(/\n/);const items=[];
+  for(const ln of lines){const m=ln.match(/(\d+)\s*\+\s*(\d{1,3}(?:\.\d+)?)(?![\d.])/g);if(!m)continue;const v=parseSta(m[m.length-1].replace(/\s/g,''));if(v==null)continue;
+    const zm=ln.match(/([\d-]+)\s*구간/),dm=ln.match(/20\d\d-\d\d-\d\d/);items.push({v,zone:zm?zm[1]:'',date:dm?dm[0]:''})}
+  const out=$('#axOut');if(!items.length){out.innerHTML='<p class="w">STA(예: 5+243.5)를 찾지 못했습니다.</p>';$('#axGo').hidden=true;return}
+  const seen=new Set(),rows=[],by=new Map();
+  for(const it of items){const key=Math.round(it.v*100);const dup=seen.has(key);seen.add(key);
+    let cs=recs.filter(r=>r.part==='U'&&it.v>=Math.min(r.from,r.to)-0.05&&it.v<=Math.max(r.from,r.to)+0.05);
+    if(it.zone){const z=cs.filter(r=>{const f=faceById(r.face);return f&&(fLong(f).includes(it.zone+'구간')||fLong(f).includes(it.zone))});if(z.length)cs=z}
+    const pick=cs.find(r=>Math.abs(r.from-it.v)<0.05)||cs.find(r=>Math.abs(r.to-it.v)>0.05)||cs[0];
+    let st;if(dup)st='중복 (한 번만 반영)';else if(!pick)st='<span class="w">이 위치를 지나는 상반 기록 없음</span>';else{if(!by.has(pick.id))by.set(pick.id,new Set());by.get(pick.id).add(it.v);const was=auxPos(pick);st=was.some(x=>Math.abs(x-it.v)<0.05)?'이미 맞음':(was.length?`표시 ${was.map(sta).join(', ')} → ${sta(it.v)}`:`강관 표시 추가`)}
+    rows.push(`<tr><td>${esc(it.date)}</td><td>${esc(it.zone?it.zone+'구간':'')}</td><td class="s">${sta(it.v)}</td><td>${pick?`${esc(pick.date)} · ${sta(pick.from)}→${sta(pick.to)}`:''}</td><td>${st}</td></tr>`)}
+  const lo=Math.min(...items.map(i=>i.v))-3,hi=Math.max(...items.map(i=>i.v))+3,inR=r=>auxPos(r).some(x=>x>=lo&&x<=hi);
+  const extra=recs.filter(r=>auxPos(r).length&&!by.has(r.id)).sort((a,b)=>inR(b)-inR(a));
+  const mine=()=>extra.length?`<p style="margin-top:12px"><b>목록과 맞지 않는 강관 표시 ${extra.length}건</b><br><span class="mute">체크한 기록은 강관 표시를 지웁니다. 붙여넣은 목록의 STA 범위 안에 있는 것은 미리 체크해 두었습니다.</span></p>`+extra.map(r=>`<label class="chk"><input type="checkbox" data-axoff="${esc(r.id)}" ${inR(r)?'checked':''}><span>${esc(faceById(r.face)?.name||'')} ${esc(r.date)} · ${sta(r.from)}→${sta(r.to)} · 표시 ${auxPos(r).map(sta).join(', ')}</span></label>`).join(''):'';
+  out.innerHTML=`<div class="scroll"><table><thead><tr><th>검측일</th><th>구간</th><th>강관 STA</th><th>맞춘 시공 기록</th><th>처리</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>${mine()}`;
+  axPlan=[...by].map(([id,set])=>({id,at:[...set].sort((a,b)=>a-b)}));$('#axGo').hidden=!axPlan.length&&!extra.length};
+$('#axGo').onclick=async()=>{if(!db||!axPlan)return;const b=$('#axGo');b.disabled=true;let n=0;
+  try{for(const p of axPlan){const r=recs.find(x=>x.id===p.id);if(!r)continue;const at=p.at;if(r.aux&&Array.isArray(r.auxAt)&&r.auxAt.length===at.length&&r.auxAt.every((x,i)=>Math.abs(x-at[i])<0.005))continue;
+      await db.collection('records').doc(p.id).update({aux:true,auxAt:at});n++}
+    for(const c of document.querySelectorAll('[data-axoff]:checked')){await db.collection('records').doc(c.dataset.axoff).update({aux:false,auxAt:[]});n++}
+    toast(`강관 위치 ${n}건을 저장했습니다`);$('#axOut').innerHTML='';$('#axGo').hidden=true;axPlan=null}catch(err){toast(errText(err))}finally{b.disabled=false}};
 
 /* ---------- 렌더 ---------- */
 function render(){
-  syncSelects();renderCards();drawStrip();drawDT();drawWk();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
+  syncSelects();renderCards();sheetTotals();drawStrip();drawDT();drawWk();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
   if(!dirty){draft=null;renderEditor()}
   $('#sampleBar').hidden=!(cfg.sample||recs.some(r=>r.sample));
   const last=recs.reduce((a,r)=>r.date>a?r.date:a,'');
