@@ -151,14 +151,9 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
 </div></section>
 
 <section class="band"><div class="wrap">
-  <div class="sh"><h2>시공 기록</h2><div class="flt"><select id="qFace" aria-label="막장 필터"></select><select id="qPart" aria-label="상하반 필터"><option value="">상·하반 전체</option><option value="U">상반</option><option value="L">하반</option></select></div></div>
+  <div class="sh"><h2>시공 기록</h2><div class="flt"><div class="seg3" role="group" aria-label="시공 기록 구역"><button type="button" data-qsheet="A">부강</button><button type="button" data-qsheet="B">산하</button></div><select id="qFace" aria-label="막장 필터"></select><select id="qPart" aria-label="상하반 필터"><option value="">상·하반 전체</option><option value="U">상반</option><option value="L">하반</option></select></div></div>
   <table class="stack"><thead><tr><th>시공일</th><th>막장</th><th>구분</th><th>시점 STA</th><th>도달 STA</th><th class="n">연장(m)</th><th>패턴</th><th class="n">지보(본)</th><th>보조공법</th><th>메모</th><th>관리</th></tr></thead><tbody id="tb"></tbody></table>
   <div class="acts"><button id="more" class="btn" type="button" hidden>더 보기</button><span id="tsum" class="mute"></span></div>
-  <details id="axFix" style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">강관 위치 맞추기 (검측 목록 붙여넣기)</summary>
-    <p class="mute" style="font-size:14px">CPMS 검측 목록(보조공법)을 그대로 복사해 붙여넣으면, 적힌 STA마다 그 위치를 지나는 상반 기록을 찾아 강관 위치를 정확히 그 STA로 지정합니다. 저장 전에 아래 미리보기에서 확인할 수 있습니다.</p>
-    <textarea id="axTxt" rows="6" style="width:100%;font:inherit;font-size:14px" placeholder="예: 완료 시공 2026-11-30 ... 본선터널 5구간(상반) 환기구4번 인기(현), 5+308.9"></textarea>
-    <div class="acts"><button class="btn sm" type="button" id="axChk">미리보기</button><button class="btn pri sm" type="button" id="axGo" hidden>강관 위치 저장</button></div>
-    <div id="axOut" style="font-size:14px"></div></details>
 </div></section>
 
 <section class="band alt setp" id="settings" hidden role="dialog" aria-modal="true" aria-label="설정"><div class="wrap">
@@ -405,9 +400,12 @@ function renderRate(){
 }
 
 /* ---------- 기록 표 ---------- */
-function renderTable(){
-  const qf=$('#qFace').value,qp=$('#qPart').value;
-  const rs=recs.filter(r=>(!qf||r.face===qf)&&(!qp||r.part===qp)).sort((a,b)=>a.date===b.date?((b.at||'')>(a.at||'')?1:-1):(a.date<b.date?1:-1));
+let qSheet=(()=>{try{return localStorage.getItem('qsheet')||localStorage.getItem('tsheet')||'B'}catch{return 'B'}})();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qsheet]');if(!b)return;qSheet=b.dataset.qsheet;try{localStorage.setItem('qsheet',qSheet)}catch{}const f=faceById($('#qFace').value);if(f&&sheetFor(f)!==qSheet)$('#qFace').value='';syncQFace();shown=30;renderTable()});
+function syncQFace(){const q=$('#qFace').value;$('#qFace').innerHTML='<option value="">막장 전체</option>'+cfg.faces.filter(f=>sheetFor(f)===qSheet).map(f=>`<option value="${esc(f.id)}">${esc(fLong(f))}</option>`).join('');$('#qFace').value=cfg.faces.some(f=>f.id===q&&sheetFor(f)===qSheet)?q:''}
+function renderTable(){syncQFace();
+  const qf=$('#qFace').value,qp=$('#qPart').value;document.querySelectorAll('[data-qsheet]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.qsheet===qSheet)));
+  const rs=recs.filter(r=>{const f=faceById(r.face);return (!f||sheetFor(f)===qSheet)&&(!qf||r.face===qf)&&(!qp||r.part===qp)}).sort((a,b)=>a.date===b.date?((b.at||'')>(a.at||'')?1:-1):(a.date<b.date?1:-1));
   const tb=$('#tb');
   if(!rs.length){tb.innerHTML=`<tr><td colspan="11" class="empty">${recs.length?'조건에 맞는 기록이 없습니다':'아직 시공 기록이 없습니다. 위 입력 폼에서 첫 기록을 남겨 보세요.'}</td></tr>`;$('#more').hidden=true;$('#tsum').textContent='';return}
   tb.innerHTML=rs.slice(0,shown).map(r=>{const f=faceById(r.face);const c=cover(r.from,r.to,r.part);const ax=auxOf(zoneAt((r.from+r.to)/2));
@@ -615,31 +613,6 @@ pop.addEventListener('click',async e=>{const t=e.target;
     const{f,pt,from,to}=popCtx;const date=$('#pDate').value;if(!date){$('#pMsg').textContent='시공일을 넣어 주세요.';return}
     const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};if(rec.aux)rec.auxAt=[from];const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
     t.disabled=true;try{await db.collection('records').doc().set(rec);pop.hidden=true;toast(`${f.name.split(' ')[0]} ${PART[pt]} ${sta(from)}→${sta(to)} · ${rec.count}본 저장`)}catch(err){$('#pMsg').textContent=errText(err)}finally{t.disabled=false}}});
-
-/* ---------- 강관 위치 맞추기 ---------- */
-let axPlan=null;
-$('#axChk').onclick=()=>{
-  const lines=$('#axTxt').value.split(/\n/);const items=[];
-  for(const ln of lines){const m=ln.match(/(\d+)\s*\+\s*(\d{1,3}(?:\.\d+)?)(?![\d.])/g);if(!m)continue;const v=parseSta(m[m.length-1].replace(/\s/g,''));if(v==null)continue;
-    const zm=ln.match(/([\d-]+)\s*구간/),dm=ln.match(/20\d\d-\d\d-\d\d/);items.push({v,zone:zm?zm[1]:'',date:dm?dm[0]:''})}
-  const out=$('#axOut');if(!items.length){out.innerHTML='<p class="w">STA(예: 5+243.5)를 찾지 못했습니다.</p>';$('#axGo').hidden=true;return}
-  const seen=new Set(),rows=[],by=new Map();
-  for(const it of items){const key=Math.round(it.v*100);const dup=seen.has(key);seen.add(key);
-    let cs=recs.filter(r=>r.part==='U'&&it.v>=Math.min(r.from,r.to)-0.05&&it.v<=Math.max(r.from,r.to)+0.05);
-    if(it.zone){const z=cs.filter(r=>{const f=faceById(r.face);return f&&(fLong(f).includes(it.zone+'구간')||fLong(f).includes(it.zone))});if(z.length)cs=z}
-    const pick=cs.find(r=>Math.abs(r.from-it.v)<0.05)||cs.find(r=>Math.abs(r.to-it.v)>0.05)||cs[0];
-    let st;if(dup)st='중복 (한 번만 반영)';else if(!pick)st='<span class="w">이 위치를 지나는 상반 기록 없음</span>';else{if(!by.has(pick.id))by.set(pick.id,new Set());by.get(pick.id).add(it.v);const was=auxPos(pick);st=was.some(x=>Math.abs(x-it.v)<0.05)?'이미 맞음':(was.length?`표시 ${was.map(sta).join(', ')} → ${sta(it.v)}`:`강관 표시 추가`)}
-    rows.push(`<tr><td>${esc(it.date)}</td><td>${esc(it.zone?it.zone+'구간':'')}</td><td class="s">${sta(it.v)}</td><td>${pick?`${esc(pick.date)} · ${sta(pick.from)}→${sta(pick.to)}`:''}</td><td>${st}</td></tr>`)}
-  const lo=Math.min(...items.map(i=>i.v))-3,hi=Math.max(...items.map(i=>i.v))+3,inR=r=>auxPos(r).some(x=>x>=lo&&x<=hi);
-  const extra=recs.filter(r=>auxPos(r).length&&!by.has(r.id)).sort((a,b)=>inR(b)-inR(a));
-  const mine=()=>extra.length?`<p style="margin-top:12px"><b>목록과 맞지 않는 강관 표시 ${extra.length}건</b><br><span class="mute">체크한 기록은 강관 표시를 지웁니다. 붙여넣은 목록의 STA 범위 안에 있는 것은 미리 체크해 두었습니다.</span></p>`+extra.map(r=>`<label class="chk"><input type="checkbox" data-axoff="${esc(r.id)}" ${inR(r)?'checked':''}><span>${esc(faceById(r.face)?.name||'')} ${esc(r.date)} · ${sta(r.from)}→${sta(r.to)} · 표시 ${auxPos(r).map(sta).join(', ')}</span></label>`).join(''):'';
-  out.innerHTML=`<div class="scroll"><table><thead><tr><th>검측일</th><th>구간</th><th>강관 STA</th><th>맞춘 시공 기록</th><th>처리</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>${mine()}`;
-  axPlan=[...by].map(([id,set])=>({id,at:[...set].sort((a,b)=>a-b)}));$('#axGo').hidden=!axPlan.length&&!extra.length};
-$('#axGo').onclick=async()=>{if(!db||!axPlan)return;const b=$('#axGo');b.disabled=true;let n=0;
-  try{for(const p of axPlan){const r=recs.find(x=>x.id===p.id);if(!r)continue;const at=p.at;if(r.aux&&Array.isArray(r.auxAt)&&r.auxAt.length===at.length&&r.auxAt.every((x,i)=>Math.abs(x-at[i])<0.005))continue;
-      await db.collection('records').doc(p.id).update({aux:true,auxAt:at});n++}
-    for(const c of document.querySelectorAll('[data-axoff]:checked')){await db.collection('records').doc(c.dataset.axoff).update({aux:false,auxAt:[]});n++}
-    toast(`강관 위치 ${n}건을 저장했습니다`);$('#axOut').innerHTML='';$('#axGo').hidden=true;axPlan=null}catch(err){toast(errText(err))}finally{b.disabled=false}};
 
 /* ---------- 렌더 ---------- */
 function render(){
