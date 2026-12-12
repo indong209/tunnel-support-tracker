@@ -97,7 +97,7 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
 <section class="band" id="dwg"><div class="wrap">
   <div class="sh"><h2>도면에서 오늘 지보 입력</h2>
     <div class="tb">
-      <div class="seg3" role="group" aria-label="도면 시트"><button type="button" data-sheet="A">부강 102~103정거장</button><button type="button" data-sheet="B">산하 103정거장~종점</button></div>
+      <div class="seg3" role="group" aria-label="도면 시트"><button type="button" data-sheet="A">부강</button><button type="button" data-sheet="B">산하</button></div>
       <div class="seg3" role="group" aria-label="상반 하반"><button type="button" data-dpart="U" aria-pressed="true">상반</button><button type="button" data-dpart="L">하반</button></div>
       <select id="djump" aria-label="막장으로 이동"></select>
       <div class="seg3" role="group" aria-label="확대"><button type="button" id="zout" aria-label="축소">−</button><button type="button" id="zin" aria-label="확대">+</button><button type="button" id="zall">전체</button></div>
@@ -133,8 +133,10 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
   </form>
   <div style="display:grid;gap:20px;min-width:0"><div class="card"><div class="sh"><h2>거리-시간 누적 진도</h2><div class="legend"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span></div></div><div class="fig" id="dtWrap"><svg id="dt" role="img" aria-label="날짜별 누적 굴진 거리"></svg></div></div>
   <div class="card"><div class="sh"><h2>주간 굴진량</h2><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="wkFace" aria-label="막장 선택" style="width:auto;padding:4px 8px;min-height:0"></select><label class="mute" style="font-size:14px;display:flex;align-items:center;gap:6px;margin:0">목표 <input id="wkTgt" type="number" min="0" step="0.5" style="width:4.5em;padding:4px 6px;min-height:0" placeholder="없음"> 본/일</label></div></div>
-    <p class="mute" style="margin:0 0 6px;font-size:13px">주(월~일)마다 상반·하반이 굴진한 거리입니다. 막대 안 숫자는 그 주에 설치한 지보 수(본)입니다. 하루 목표 지보 수를 넣으면 그 주 막장 위치의 지보패턴 간격으로 계산한 주간 목표를 검은 선으로 표시합니다(이번 주는 오늘까지 날수만큼). 막대를 누르거나 올리면 목표 대비 %가 보입니다.</p>
+    <p class="mute" style="margin:0 0 6px;font-size:13px">주(월~일)마다 상반·하반 굴진 거리이고, 막대 안 숫자는 지보 수(본)입니다. 처음에는 이번 주를 보여 주고, ◀ ▶ 버튼이나 막대를 눌러 지난 주를 볼 수 있습니다. 하루 목표 지보 수를 넣으면 그 주 막장 위치의 패턴 간격으로 계산한 주간 목표가 검은 선으로 나옵니다(이번 주는 오늘까지 날수만큼).</p>
     <div class="legend" style="margin-bottom:4px"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span><span><i style="background:var(--ink);height:2px"></i>목표</span><span class="mute">흐린 막대: 진행 중인 이번 주</span></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><button class="btn sm" type="button" id="wkPrev" aria-label="이전 주">◀</button><b id="wkLbl" style="min-width:9em;text-align:center"></b><button class="btn sm" type="button" id="wkNext" aria-label="다음 주">▶</button><button class="btn sm" type="button" id="wkCur">이번 주</button></div>
+    <div id="wkNow" style="font-size:14px;margin-bottom:6px"></div>
     <div class="fig" id="wkWrap" style="min-height:280px"><svg id="wk" role="img" aria-label="주간 상반 하반 굴진량"></svg></div></div></div></div>
 </div></section>
 
@@ -308,6 +310,9 @@ function drawDT(){
 /* ---------- 주간 굴진량 ---------- */
 const wkSvg=$('#wk'),wkFace=$('#wkFace'),wkTgt=$('#wkTgt');wkTgt.value=localStorage.getItem('wkTgt')||'';
 wkTgt.oninput=()=>{localStorage.setItem('wkTgt',wkTgt.value);drawWk()};wkFace.onchange=()=>{localStorage.setItem('wkFace',wkFace.value);drawWk()};
+let wkSel=null;const wkMove=n=>{const t=pd(wkSel||wkOf(today()));t.setDate(t.getDate()+7*n);wkSel=ymd(t);drawWk()};
+$('#wkPrev').onclick=()=>wkMove(-1);$('#wkNext').onclick=()=>wkMove(1);$('#wkCur').onclick=()=>{wkSel=null;drawWk()};
+wkSvg.addEventListener('click',e=>{const g=e.target.closest('[data-wk]');if(g){wkSel=g.dataset.wk;drawWk()}});
 const wkOf=x=>{const d=pd(x);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
 function drawWk(){
   const want=wkFace.value||localStorage.getItem('wkFace')||'';
@@ -320,7 +325,8 @@ function drawWk(){
   const keys=[...wk.keys()].sort();
   if(!keys.length){wkSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">시공 기록이 쌓이면 주간 굴진량이 그려집니다</text>`;return}
   const all=[];for(let t=pd(keys[0]),e=pd(wkOf(today()));t<=e;t.setDate(t.getDate()+7))all.push(ymd(t));
-  const pl=44,pr=10,pt=22,pb=30,iw=W-pl-pr,ih=H-pt-pb;const gw0=W<520?34:46;const ws=all.slice(-Math.max(1,Math.floor(iw/gw0)));const gw=iw/ws.length;
+  const cur=wkOf(today());if(wkSel&&(wkSel<all[0]||wkSel>=cur))wkSel=wkSel<all[0]?all[0]:null;const sel=wkSel||cur;
+  const pl=44,pr=10,pt=22,pb=30,iw=W-pl-pr,ih=H-pt-pb;const gw0=W<520?34:46;const si=all.indexOf(sel),fit=Math.max(1,Math.floor(iw/gw0));let ei=all.length-1;if(si<ei-fit+1)ei=Math.min(all.length-1,si+Math.floor(fit/2));const ws=all.slice(Math.max(0,ei+1-fit),ei+1);const gw=iw/ws.length;
   // 목표: 그 주가 끝날 때 막장 위치의 지보 간격 × 목표 본수 × 7일(이번 주는 지난 날수만, 막장 합계면 막장별 합)
   if(Number.isFinite(tgt)&&tgt>0)for(const k of ws){const end=pd(k);end.setDate(end.getDate()+6);const ek=ymd(end);const w=get(k);
     for(const f of faces)for(const pt2 of['U','L']){const d=dirOf(f);let best=0,started=false;for(const r of recs)if(r.face===f.id&&r.part===pt2&&r.date<=ek){started=true;best=Math.max(best,(r.to-f.start)*d)}
@@ -328,15 +334,19 @@ function drawWk(){
   const vals=ws.flatMap(k=>{const w=get(k);return[w.U.m,w.L.m,w.U.t,w.L.t]});const ymax0=Math.max(...vals,1)*1.15;const ys=[1,2,5,10,20,25,50,100].find(s=>ymax0/s<=5)||100;const ymax=Math.ceil(ymax0/ys)*ys;
   const Y=v=>pt+ih-v/ymax*ih;let o='';
   for(let v=0;v<=ymax+1e-6;v+=ys)o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}m</text>`;
-  const cur=wkOf(today()),bw=Math.min(22,gw*0.36),step=Math.max(1,Math.ceil(52/gw));
-  ws.forEach((k,i)=>{const w=get(k),cx=pl+gw*(i+.5),now=k===cur,op=now?'.45':'1';const t=pd(k);
+  const bw=Math.min(22,gw*0.36),step=Math.max(1,Math.ceil(52/gw));
+  ws.forEach((k,i)=>{const w=get(k),cx=pl+gw*(i+.5),now=k===cur,op=now?'.45':'1';const t=pd(k);o+=`<rect data-wk="${k}" x="${pl+gw*i+1}" y="${pt-16}" width="${gw-2}" height="${ih+16+pb}" rx="6" fill="${k===sel?'var(--track)':'transparent'}" style="cursor:pointer"/>`;
     if(i%step===0||i===ws.length-1)o+=`<text x="${cx}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t.getMonth()+1}/${t.getDate()}</text>`;
     [['U',-1],['L',1]].forEach(([q,sg])=>{const v=w[q];const x0=sg<0?cx-bw-1:cx+1;const col=q==='U'?'var(--up)':'var(--lo)';
-      o+=`<g><title>${t.getMonth()+1}/${t.getDate()} 주 ${PART[q]}${now?' (진행 중)':''}\n굴진 ${m1(v.m)}m · 지보 ${v.n}본${v.t?`\n목표 ${m1(v.t)}m (${v.t?Math.round(v.m/v.t*100):0}%)`:''}</title><rect x="${x0}" y="${Y(v.m)}" width="${bw}" height="${Math.max(0,Y(0)-Y(v.m))}" rx="2" fill="${col}" opacity="${op}"/>`;
+      o+=`<g data-wk="${k}" style="cursor:pointer"><title>${t.getMonth()+1}/${t.getDate()} 주 ${PART[q]}${now?' (진행 중)':''}\n굴진 ${m1(v.m)}m · 지보 ${v.n}본${v.t?`\n목표 ${m1(v.t)}m (${v.t?Math.round(v.m/v.t*100):0}%)`:''}</title><rect x="${x0}" y="${Y(v.m)}" width="${bw}" height="${Math.max(0,Y(0)-Y(v.m))}" rx="2" fill="${col}" opacity="${op}"/>`;
       if(v.t)o+=`<line x1="${x0-2}" x2="${x0+bw+2}" y1="${Y(v.t)}" y2="${Y(v.t)}" stroke="var(--ink)" stroke-width="2"/>`;
       if(gw>=30&&v.n){const inside=Y(0)-Y(v.m)>=18;o+=`<text x="${x0+bw/2}" y="${inside?Y(v.m)+13:Y(v.m)-4}" text-anchor="middle" font-size="${gw<44?9:11}" font-weight="700" fill="${inside?'#fff':'var(--mute)'}">${v.n}</text>`}
       o+='</g>'})});
   wkSvg.innerHTML=o;
+  const se=pd(sel);se.setDate(se.getDate()+6);const s0=pd(sel),f=d=>`${d.getMonth()+1}/${d.getDate()}`;
+  $('#wkLbl').textContent=`${f(s0)} ~ ${f(se)}${sel===cur?' (이번 주)':''}`;$('#wkPrev').disabled=sel<=all[0];$('#wkNext').disabled=sel>=cur;$('#wkCur').hidden=sel===cur;
+  const w=get(sel),pc=v=>v.t?` · 목표 ${m1(v.t)}m의 <b>${Math.round(v.m/v.t*100)}%</b>`:'';
+  $('#wkNow').innerHTML=['U','L'].map(q=>`<span style="white-space:nowrap;margin-right:14px"><b style="color:var(--${q==='U'?'up':'lo'})">${PART[q]}</b> <b>${m1(w[q].m)}m</b> · 지보 ${w[q].n}본${pc(w[q])}</span>`).join('');
 }
 
 /* ---------- 상·하반 이격거리 ---------- */
