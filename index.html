@@ -425,7 +425,7 @@ function info(){
   const f=faceById(fFace.value),el=$('#fInfo');if(!f){el.textContent='설정에서 막장을 먼저 추가하세요.';return}
   const a=parseSta(fFrom.value),b=parseSta(fTo.value),d=dirOf(f),pt=partVal();
   const na=pt==='U'?nextAux(f):null;const e0=a!=null?spAt(a+d*0.001,pt):null;const ax0=a!=null?auxOf(zoneAt(a+d*0.001)):null;
-  $('#fAuxL').textContent=(ax0?ax0.name:'보조공법')+' 시공';$('#fAuxN').placeholder=ax0?.n?`설계 ${ax0.n}본`:'설계값';
+  $('#fAuxL').textContent=(ax0?ax0.name:'보조공법')+' 시공 (시점 STA에서)';$('#fAuxN').placeholder=ax0?.n?`설계 ${ax0.n}본`:'설계값';
   if(a==null||b==null){el.innerHTML=`현재 ${PART[pt]} 막장 <b>${sta(headOf(f,pt).sta)}</b>${e0?.p?` · 패턴 <b>${esc(e0.p.code)}</b> (${PART[pt]} 지보간격 ${m1(e0.s)}m${e0.c?', 변경 적용':''})`:''}. 도달 STA를 입력하세요.`;fCount.placeholder='자동';return}
   const len=(b-a)*d;const c=cover(a,b,pt);fCount.placeholder=c.count+' (자동)';
   let h=len<=0?`<span class="w">도달 STA가 굴진 방향(${d>0?'STA 증가':'STA 감소'})과 맞지 않습니다.</span>`:`연장 <b>${m1(len)}m</b> · 패턴 <b>${c.ps.map(p=>esc(p.code)+' '+m1(spOf(p,pt))+'m').join(', ')||'미지정'}</b> → 지보 약 <b>${c.count}본</b>`;
@@ -546,7 +546,7 @@ function drawOv(){if(!SH||!SH[sheet]||!dbg.firstChild)return;const S=SH[sheet],t
     for(const pt of['U','L']){const[b0,b1]=bandOf(pt),col=pt==='U'?'#e2560b':'#1d5bb8';const rs=recs.filter(r=>r.face===f.id&&r.part===pt);
       for(const r of rs){o+=`<rect x="${SX(Math.min(r.from,r.to))}" y="${b0}" width="${Math.abs(r.to-r.from)}" height="${b1-b0}" fill="${col}" fill-opacity="${r.date===td?.8:.35}"/>`}
       for(const r of rs)STL.push({v:r.to,pt,d:r.date});
-      for(const r of rs)LBL.push({v:r.to,pt,q:seqTxt(r),d:r.date.slice(5).replace('-','.'),aux:!!r.aux&&pt==='U',al:r.aux?auxLabel(r):''});
+      for(const r of rs){LBL.push({v:r.to,pt,q:seqTxt(r),d:r.date.slice(5).replace('-','.')});if(r.aux&&pt==='U')LBL.push({v:r.from,pt,aux:true,al:auxLabel(r)})}
       const h=headOf(f,pt).sta;
       if(rs.length){const tk=S.ticks[pt].filter(t=>(t-f.start)*d>=-0.02&&(h-t)*d>=-0.02);if(tk.length)o+=`<path d="${tk.map(t=>`M${SX(t)} ${b0}V${b1}`).join('')}" stroke="${pt==='U'?'#8a2f00':'#0c3577'}" class="nss" stroke-width="1.6"/>`}
       const hx=SX(h);o+=`<line x1="${hx}" x2="${hx}" y1="${b0-(pt==='U'?6:0)}" y2="${b1+(pt==='L'?6:0)}" stroke="${col}" class="nss" stroke-width="3"/>`;
@@ -596,7 +596,7 @@ function tapAt(e){if(!SH)return;dtip.hidden=true;const p=toSvg(e);const pt=partA
   popCtx={f,pt,from:h,to:v};
   pop.innerHTML=`<h3>${esc(f.name)} · <span style="color:var(--${pt==='U'?'up':'lo'})">${PART[pt]}</span></h3><p>${sta(h)} → <span class="big">${sta(v)}</span></p><p class="mute">${m1(Math.abs(v-h))}m · ${c.ps.map(p=>esc(p.code)).join(', ')||'패턴 미지정'}</p>${w}
    <div class="row2"><label>시공일<input type="date" id="pDate" value="${today()}"></label><label>지보 수(본)<input type="number" id="pCnt" min="0" step="1" value="${n||c.count}"></label></div><label>시공 순번 (시작)<input type="number" id="pSeq" min="1" step="1" value="${nextSeq(f,pt)}"></label>
-   ${pt==='U'?`<label class="chk" style="margin-top:6px"><input type="checkbox" id="pAux" onchange="document.getElementById('pAuxNL').hidden=!this.checked"><span>${esc(ax?ax.name:'강관 보강')} 시공</span></label><label id="pAuxNL" hidden>강관 본수 (실제)<input type="number" id="pAuxN" min="0" step="1" placeholder="${ax?.n?'설계 '+ax.n+'본':'설계값'}"></label>`:''}
+   ${pt==='U'?`<label class="chk" style="margin-top:6px"><input type="checkbox" id="pAux" onchange="document.getElementById('pAuxNL').hidden=!this.checked"><span>${esc(ax?ax.name:'강관 보강')} 시공 (${sta(h)}에서)</span></label><label id="pAuxNL" hidden>강관 본수 (실제)<input type="number" id="pAuxN" min="0" step="1" placeholder="${ax?.n?'설계 '+ax.n+'본':'설계값'}"></label>`:''}
    <label>메모<input id="pMemo" maxlength="200" autocomplete="off"></label>
    <div class="acts"><button class="btn pri sm" type="button" data-ps>저장</button><button class="btn sm" type="button" data-pc>취소</button></div><p class="msg" id="pMsg"></p>`;placePop(e)}
 pop.addEventListener('pointerdown',e=>e.stopPropagation());
