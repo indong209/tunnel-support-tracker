@@ -132,9 +132,10 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
     <p id="fMsg" class="msg" role="status"></p>
   </form>
   <div style="display:grid;gap:20px;min-width:0"><div class="card"><div class="sh"><h2>거리-시간 누적 진도</h2><div class="legend"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span></div></div><div class="fig" id="dtWrap"><svg id="dt" role="img" aria-label="날짜별 누적 굴진 거리"></svg></div></div>
-  <div class="card"><div class="sh"><h2>굴진 속도 (m/일)</h2><label class="mute" style="font-size:14px;display:flex;align-items:center;gap:6px;margin:0">평균 구간 <select id="spdWin" style="width:auto;padding:4px 8px;min-height:0"><option value="1">1일</option><option value="7">7일</option><option value="14">14일</option></select></label></div>
-    <p class="mute" style="margin:0 0 6px;font-size:13px">위 누적 진도 곡선을 날짜로 미분한 값입니다. 날마다 튀는 값을 줄이려고 선택한 기간의 이동평균으로 보여 줍니다.</p>
-    <div class="fig" id="spdWrap" style="min-height:260px"><svg id="spd" role="img" aria-label="날짜별 굴진 속도"></svg></div></div></div>
+  <div class="card"><div class="sh"><h2>주간 굴진량</h2><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="wkFace" aria-label="막장 선택" style="width:auto;padding:4px 8px;min-height:0"></select><label class="mute" style="font-size:14px;display:flex;align-items:center;gap:6px;margin:0">목표 <input id="wkTgt" type="number" min="0" step="0.5" style="width:4.5em;padding:4px 6px;min-height:0" placeholder="없음"> 본/일</label></div></div>
+    <p class="mute" style="margin:0 0 6px;font-size:13px">주(월~일)마다 상반·하반이 굴진한 거리입니다. 막대 안 숫자는 그 주에 설치한 지보 수(본)입니다. 하루 목표 지보 수를 넣으면 그 주 막장 위치의 지보패턴 간격으로 계산한 주간 목표를 검은 선으로 표시합니다(이번 주는 오늘까지 날수만큼). 막대를 누르거나 올리면 목표 대비 %가 보입니다.</p>
+    <div class="legend" style="margin-bottom:4px"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span><span><i style="background:var(--ink);height:2px"></i>목표</span><span class="mute">흐린 막대: 진행 중인 이번 주</span></div>
+    <div class="fig" id="wkWrap" style="min-height:280px"><svg id="wk" role="img" aria-label="주간 상반 하반 굴진량"></svg></div></div></div></div>
 </div></section>
 
 <section class="band" id="ana"><div class="wrap two">
@@ -304,29 +305,38 @@ function drawDT(){
   dt.innerHTML=o;
 }
 
-/* ---------- 굴진 속도 (누적 진도의 미분) ---------- */
-const spdSvg=$('#spd'),spdWin=$('#spdWin');spdWin.value=localStorage.getItem('spdWin')||'7';
-spdWin.onchange=()=>{localStorage.setItem('spdWin',spdWin.value);drawSpd()};
-function drawSpd(){
-  const W=spdSvg.clientWidth,H=spdSvg.clientHeight;if(!W)return;const win=+spdWin.value||7;
-  const series=[];cfg.faces.forEach((f,fi)=>['U','L'].forEach(pt=>{const rs=recs.filter(r=>r.face===f.id&&r.part===pt).sort((a,b)=>a.date<b.date?-1:1);if(!rs.length)return;const d=dirOf(f);let best=0;const by=new Map();for(const r of rs){best=Math.max(best,(r.to-f.start)*d);by.set(r.date,best)}
-    const t0=pd(rs[0].date);t0.setDate(t0.getDate()-1);const tN=pd(rs[rs.length-1].date);const cum=[];let c=0;for(const t=new Date(t0);t<=tN;t.setDate(t.getDate()+1)){const k=ymd(t);if(by.has(k))c=by.get(k);cum.push([k,c])}
-    const p=[];for(let i=1;i<cum.length;i++){const j=Math.max(0,i-win);p.push([cum[i][0],(cum[i][1]-cum[j][1])/(i-j)])}
-    if(p.length)series.push({f,fi,pt,p})}));
-  if(!series.length){spdSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">시공 기록이 쌓이면 속도 그래프가 그려집니다</text>`;return}
-  const dates=series.flatMap(s=>s.p.map(p=>p[0]));let d0=pd(dates.reduce((a,b)=>a<b?a:b));d0.setDate(d0.getDate()-1);const dm=pd(dates.reduce((a,b)=>a>b?a:b)),d1=pd(today())>dm?pd(today()):dm;
-  const ymax0=Math.max(...series.flatMap(s=>s.p.map(p=>p[1])),0.5)*1.1;const ys=[0.5,1,2,2.5,5,10,20,25,50].find(s=>ymax0/s<=5)||50;const ymax=Math.ceil(ymax0/ys)*ys;
-  const pl=50,pr=W<520?16:132,pt=14,pb=30,iw=W-pl-pr,ih=H-pt-pb;
-  const X=d=>pl+(pd(d)-d0)/((d1-d0)||1)*iw,Y=v=>pt+ih-v/ymax*ih;
-  let o='';for(let v=0;v<=ymax+1e-6;v+=ys)o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${m1(v)}</text>`;
-  const n=W<520?3:5;for(let i=0;i<=n;i++){const t=new Date(+d0+(d1-d0)*i/n);o+=`<text x="${X(ymd(t))}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t.getMonth()+1}/${t.getDate()}</text>`}
-  const labs=[];
-  for(const s of series){const col=s.pt==='U'?'var(--up)':'var(--lo)';const dash=s.fi%2?'stroke-dasharray="6 4"':'';let path='';for(const[d,v]of s.p)path+=(path?' L':'M')+`${X(d)} ${Y(v)}`;
-    o+=`<path d="${path}" fill="none" stroke="${col}" stroke-width="${win===1?1.6:2.2}" ${dash} stroke-linejoin="round"/>`;const[ld,lv]=s.p[s.p.length-1];o+=`<circle cx="${X(ld)}" cy="${Y(lv)}" r="3.5" fill="${col}"/>`;
-    if(W>=520)labs.push({y:Y(lv),t:`${cfg.faces.length>1?s.f.name+' ':''}${PART[s.pt]} ${m1(lv)}m/일`,col})}
-  labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<16)labs[i].y=labs[i-1].y+16;
-  for(const l of labs)o+=`<text x="${pl+iw+6}" y="${l.y+4}" font-size="12" font-weight="700" fill="${l.col}">${esc(l.t)}</text>`;
-  spdSvg.innerHTML=o;
+/* ---------- 주간 굴진량 ---------- */
+const wkSvg=$('#wk'),wkFace=$('#wkFace'),wkTgt=$('#wkTgt');wkTgt.value=localStorage.getItem('wkTgt')||'';
+wkTgt.oninput=()=>{localStorage.setItem('wkTgt',wkTgt.value);drawWk()};wkFace.onchange=()=>{localStorage.setItem('wkFace',wkFace.value);drawWk()};
+const wkOf=x=>{const d=pd(x);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+function drawWk(){
+  const want=wkFace.value||localStorage.getItem('wkFace')||'';
+  wkFace.innerHTML=`<option value="">전체 막장 합계</option>`+cfg.faces.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');wkFace.value=cfg.faces.some(f=>f.id===want)?want:'';
+  const W=wkSvg.clientWidth,H=wkSvg.clientHeight;if(!W)return;const tgt=parseFloat(wkTgt.value);
+  const faces=wkFace.value?cfg.faces.filter(f=>f.id===wkFace.value):cfg.faces;
+  const wk=new Map(),get=k=>{if(!wk.has(k))wk.set(k,{U:{m:0,n:0,t:0},L:{m:0,n:0,t:0}});return wk.get(k)};
+  for(const f of faces)for(const pt of['U','L']){const d=dirOf(f);const rs=recs.filter(r=>r.face===f.id&&r.part===pt).sort((a,b)=>a.date<b.date?-1:1);let best=0;
+    for(const r of rs){const p=Math.max(best,(r.to-f.start)*d);const w=get(wkOf(r.date))[pt];w.m+=p-best;best=p;w.n+=+(r.count??cover(r.from,r.to,pt).count)||0}}
+  const keys=[...wk.keys()].sort();
+  if(!keys.length){wkSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">시공 기록이 쌓이면 주간 굴진량이 그려집니다</text>`;return}
+  const all=[];for(let t=pd(keys[0]),e=pd(wkOf(today()));t<=e;t.setDate(t.getDate()+7))all.push(ymd(t));
+  const pl=44,pr=10,pt=22,pb=30,iw=W-pl-pr,ih=H-pt-pb;const gw0=W<520?34:46;const ws=all.slice(-Math.max(1,Math.floor(iw/gw0)));const gw=iw/ws.length;
+  // 목표: 그 주가 끝날 때 막장 위치의 지보 간격 × 목표 본수 × 7일(이번 주는 지난 날수만, 막장 합계면 막장별 합)
+  if(Number.isFinite(tgt)&&tgt>0)for(const k of ws){const end=pd(k);end.setDate(end.getDate()+6);const ek=ymd(end);const w=get(k);
+    for(const f of faces)for(const pt2 of['U','L']){const d=dirOf(f);let best=0,started=false;for(const r of recs)if(r.face===f.id&&r.part===pt2&&r.date<=ek){started=true;best=Math.max(best,(r.to-f.start)*d)}
+      if(!started)continue;const e=spAt(f.start+d*(best+0.001),pt2);if(e&&e.s>0)w[pt2].t+=e.s*tgt*Math.min(7,Math.max(1,Math.round((pd(today())-pd(k))/864e5)+1))}}
+  const vals=ws.flatMap(k=>{const w=get(k);return[w.U.m,w.L.m,w.U.t,w.L.t]});const ymax0=Math.max(...vals,1)*1.15;const ys=[1,2,5,10,20,25,50,100].find(s=>ymax0/s<=5)||100;const ymax=Math.ceil(ymax0/ys)*ys;
+  const Y=v=>pt+ih-v/ymax*ih;let o='';
+  for(let v=0;v<=ymax+1e-6;v+=ys)o+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}m</text>`;
+  const cur=wkOf(today()),bw=Math.min(22,gw*0.36),step=Math.max(1,Math.ceil(52/gw));
+  ws.forEach((k,i)=>{const w=get(k),cx=pl+gw*(i+.5),now=k===cur,op=now?'.45':'1';const t=pd(k);
+    if(i%step===0||i===ws.length-1)o+=`<text x="${cx}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t.getMonth()+1}/${t.getDate()}</text>`;
+    [['U',-1],['L',1]].forEach(([q,sg])=>{const v=w[q];const x0=sg<0?cx-bw-1:cx+1;const col=q==='U'?'var(--up)':'var(--lo)';
+      o+=`<g><title>${t.getMonth()+1}/${t.getDate()} 주 ${PART[q]}${now?' (진행 중)':''}\n굴진 ${m1(v.m)}m · 지보 ${v.n}본${v.t?`\n목표 ${m1(v.t)}m (${v.t?Math.round(v.m/v.t*100):0}%)`:''}</title><rect x="${x0}" y="${Y(v.m)}" width="${bw}" height="${Math.max(0,Y(0)-Y(v.m))}" rx="2" fill="${col}" opacity="${op}"/>`;
+      if(v.t)o+=`<line x1="${x0-2}" x2="${x0+bw+2}" y1="${Y(v.t)}" y2="${Y(v.t)}" stroke="var(--ink)" stroke-width="2"/>`;
+      if(gw>=30&&v.n){const inside=Y(0)-Y(v.m)>=18;o+=`<text x="${x0+bw/2}" y="${inside?Y(v.m)+13:Y(v.m)-4}" text-anchor="middle" font-size="${gw<44?9:11}" font-weight="700" fill="${inside?'#fff':'var(--mute)'}">${v.n}</text>`}
+      o+='</g>'})});
+  wkSvg.innerHTML=o;
 }
 
 /* ---------- 상·하반 이격거리 ---------- */
@@ -590,13 +600,13 @@ pop.addEventListener('click',async e=>{const t=e.target;
 
 /* ---------- 렌더 ---------- */
 function render(){
-  syncSelects();renderCards();drawStrip();drawDT();drawSpd();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
+  syncSelects();renderCards();drawStrip();drawDT();drawWk();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
   if(!dirty){draft=null;renderEditor()}
   $('#sampleBar').hidden=!(cfg.sample||recs.some(r=>r.sample));
   const last=recs.reduce((a,r)=>r.date>a?r.date:a,'');
   $('#sub').textContent=`오늘 ${today()} · 기록 ${recs.length}건${last?` · 마지막 시공 ${last}`:''}`;
 }
-const ro=new ResizeObserver(()=>{drawStrip();drawDT();drawSpd();drawSep()});ro.observe(sw.parentElement);ro.observe($('#dtWrap'));ro.observe($('#sepWrap'));ro.observe($('#spdWrap'));
+const ro=new ResizeObserver(()=>{drawStrip();drawDT();drawWk();drawSep()});ro.observe(sw.parentElement);ro.observe($('#dtWrap'));ro.observe($('#sepWrap'));ro.observe($('#wkWrap'));
 function status(t){const s=$('#status');s.hidden=!t;s.textContent=t||''}
 render();
 loadSheet(sheet==='A'?'A':'B');
