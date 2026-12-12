@@ -520,7 +520,7 @@ function placeLabels(){if(!dlab)return;if(!vb||!SH||!SH[sheet]){dlab.innerHTML='
     const yq=pt==='U'?clamp(t0+3,4,t1-(two?34:20)):clamp(t1-(two?32:18),t0+2,H-(two?34:20)),ya=t0-16>=2?t0-16:yq+(two?36:21);
     const ls=LBL.filter(l=>l.pt===pt).sort((a,b)=>a.v-b.v);let lq=-1e9,la=-1e9;
     for(const l of ls){const x=X(l.v);if(x<-30||x>W+30)continue;
-      if(l.aux&&x-la>=32){h+=`<span class="ax" style="left:${x}px;top:${ya}px">강관${l.al&&px>=26?' '+esc(l.al):''}</span>`;la=x+(l.al&&px>=26?40:0)}
+      if(l.aux&&x-la>=32){h+=`<span class="ax" style="left:${x}px;top:${ya}px">강관</span>`;la=x}
       const wq=two?34:(String(l.q).length*8+8);
       if(l.q&&x-lq>=wq){h+=`<span class="sq" style="left:${x}px;top:${yq}px">${esc(l.q)}${two?`<small>${esc(l.d)}</small>`:''}</span>`;lq=x}}}
   {const seen=new Set();const st=[];for(const f of cfg.faces.filter(f=>sheetFor(f)===sheet))for(const pt of['U','L']){const rs=recs.filter(r=>r.face===f.id&&r.part===pt);if(rs.length){const d0=rs.reduce((m,r)=>r.date<m?r.date:m,rs[0].date);st.push({v:f.start,pt,d:d0})}}
