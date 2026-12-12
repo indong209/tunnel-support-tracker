@@ -1,0 +1,28 @@
+name: aux-check
+on:
+  push:
+    branches: [claude/aux-check]
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: dump
+        run: |
+          URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js); KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js)
+          curl -s "$URL/rest/v1/docs?path=eq.config/main&select=data" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > cfg.json
+          curl -s "$URL/rest/v1/docs?coll=eq.records&select=path,data&limit=5000" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > recs.json
+          python3 - <<'PY'
+          import json
+          c=json.load(open('cfg.json'))[0]['data']
+          print('FACES',json.dumps(c['faces'],ensure_ascii=False))
+          print('PATTERNS',json.dumps([{k:p.get(k) for k in ('id','code','spacing','aux','auxInt')} for p in c['patterns']],ensure_ascii=False))
+          print('ZONES',json.dumps([{k:z.get(k) for k in ('from','to','pid','aux','auxInt')} for z in c['zones']],ensure_ascii=False))
+          rs=json.load(open('recs.json'));print('N',len(rs))
+          for r in sorted(rs,key=lambda r:(r['data'].get('face'),r['data'].get('part'),r['data'].get('date'))):
+            d=r['data']
+            if d.get('part')!='U': continue
+            lo,hi=sorted([d['from'],d['to']])
+            if d.get('aux') or (5240<=hi and lo<=5320):
+              print('R',r['path'][8:],d.get('face'),d.get('date'),d['from'],d['to'],'AUX' if d.get('aux') else '-',d.get('auxAt'),d.get('src',''),(d.get('memo') or '')[:30])
+          PY
