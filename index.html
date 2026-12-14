@@ -67,6 +67,7 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 .tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tb select{width:auto;margin:0}
 .seg3{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
 .seg3 button{font:inherit;font-size:14px;min-height:40px;min-width:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.pcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}.pcg .card{padding:14px 16px}.pcg h3{margin:0 0 2px;font-size:17px}.pcg table{width:100%;font-size:14px;table-layout:fixed}.pcg th:nth-child(1){width:6.5em}.pcg th:nth-child(3){width:5.5em}.pcg td:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcg summary{cursor:pointer;font-size:13px;color:var(--mute);margin-top:6px}.pcg td,.pcg th{padding:6px 6px;text-align:start}.pcg tr.done td{opacity:.45}.pcg tr.pnx td{background:light-dark(#fff4e6,#3a2a17);font-weight:700}.pcg .pd{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .stot{font-size:12px;opacity:.8;margin-left:6px;font-weight:400}
 .seg3 button+button{border-left:1px solid var(--line)}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg3 button[data-dpart=U][aria-pressed=true]{background:var(--up);color:#fff}.seg3 button[data-dpart=L][aria-pressed=true]{background:var(--lo);color:#fff}
@@ -117,6 +118,12 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
     <div class="legend"><span><i style="background:var(--up)"></i>상반 지보</span><span><i style="background:var(--lo)"></i>하반 지보</span><span>▼ 보조공법(강관다단 등) 시공</span><span><i style="background:repeating-linear-gradient(135deg,#8a6a4a 0 2px,#e6d3b4 2px 5px)"></i>강관보강 구간</span><span><i style="background:var(--warn)"></i>변경 시공 구간</span></div></div>
   <div class="scroll"><div class="sw" id="stripWrap"><svg id="strip" role="img" aria-label="STA별 지보패턴과 상반·하반 진도"></svg><div id="tip" class="tip" hidden></div></div></div>
   <p class="mute" style="font-size:14px">막대에 마우스를 올리거나 누르면 시공일, 구간, 지보 수를 볼 수 있습니다.</p>
+</div></section>
+
+<section class="band alt" id="pchg"><div class="wrap">
+  <div class="sh"><h2>설계 패턴 바뀌는 지점</h2><div class="seg3" role="group" aria-label="구역"><button type="button" data-csheet="A">부강</button><button type="button" data-csheet="B">산하</button></div></div>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">막장마다 굴진 방향 순서로, 설계 지보패턴이나 보조공법이 바뀌는 STA를 보여 줍니다. 지나온 지점은 흐리게, 바로 다음 지점은 강조해서 표시하고 현재 상반 막장에서 남은 거리를 적었습니다.</p>
+  <div id="pcList" class="pcg"></div>
 </div></section>
 
 <section class="band alt" id="entry"><div class="wrap two">
@@ -614,9 +621,30 @@ pop.addEventListener('click',async e=>{const t=e.target;
     const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};if(rec.aux)rec.auxAt=[from];const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
     t.disabled=true;try{await db.collection('records').doc().set(rec);pop.hidden=true;toast(`${f.name.split(' ')[0]} ${PART[pt]} ${sta(from)}→${sta(to)} · ${rec.count}본 저장`)}catch(err){$('#pMsg').textContent=errText(err)}finally{t.disabled=false}}});
 
+/* ---------- 설계 패턴 바뀌는 지점 ---------- */
+let cSheet=(()=>{try{return localStorage.getItem('csheet')||localStorage.getItem('tsheet')||'B'}catch{return 'B'}})();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-csheet]');if(!b)return;cSheet=b.dataset.csheet;try{localStorage.setItem('csheet',cSheet)}catch{}renderPchg()});
+function pcPoints(f){const d=dirOf(f),lo=Math.min(f.start,f.end),hi=Math.max(f.start,f.end);
+  const bs=[...new Set(cfg.zones.flatMap(z=>[z.from,z.to]).filter(x=>x>lo+0.01&&x<hi-0.01))].sort((a,b)=>(a-b)*d);
+  const out=[];for(const b of bs){const z0=zoneAt(b-d*0.01),z1=zoneAt(b+d*0.01);const p0=z0&&pat(z0.pid),p1=z1&&pat(z1.pid);const a0=auxOf(z0)?.name||'',a1=auxOf(z1)?.name||'';
+    if((p0?.id||'')===(p1?.id||'')&&a0===a1)continue;out.push({sta:b,p0,p1,a0,a1})}return out}
+function renderPchg(){const el=$('#pcList');if(!el)return;document.querySelectorAll('[data-csheet]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.csheet===cSheet)));
+  const fs=cfg.faces.filter(f=>sheetFor(f)===cSheet);
+  if(!fs.length){el.innerHTML='<p class="mute">이 구역에 설정된 막장이 없습니다.</p>';return}
+  const pc=p=>p?`<span class="pd" style="background:${esc(p.color||'#c98b4a')}"></span>${esc(p.code)}`:'<span class="mute">없음</span>';
+  el.innerHTML=fs.map(f=>{const d=dirOf(f),h=headOf(f,'U').sta,z=zoneAt(h+d*0.001),ps=pcPoints(f);let nx=ps.findIndex(x=>(x.sta-h)*d>0.01);
+    const vis=new Set();const s0=nx<0?ps.length:nx;for(let i=Math.max(0,s0-1);i<Math.min(ps.length,s0+5);i++)vis.add(i);
+    const row=(x,i)=>{const rem=(x.sta-h)*d;const done=rem<=0.01;const ax=x.a0!==x.a1?`${esc(x.a0||'없음')} → ${esc(x.a1||'없음')}`:'';
+      return `<tr class="${done?'done':i===nx?'pnx':''}"><td class="s">${sta(x.sta)}</td><td>${pc(x.p0)} → ${pc(x.p1)}${ax?`<div class="mute" style="font-size:12px;font-weight:400;white-space:normal">보조공법 ${ax}</div>`:''}</td><td class="n" style="text-align:end">${done?'지남':m1(rem)+'m'}</td></tr>`};
+    const head='<thead><tr><th>STA</th><th>패턴</th><th style="text-align:end">남은 거리</th></tr></thead>';const rows=ps.map((x,i)=>vis.has(i)?row(x,i):'').join(''),rest=ps.map((x,i)=>vis.has(i)?'':row(x,i)).join('');
+    const nxt=nx>=0?ps[nx]:null;
+    return `<div class="card"><h3>${esc(f.name)} <span class="mute" style="font-size:14px;font-weight:400">${esc(f.desc||'')}</span></h3>
+      <p class="mute" style="font-size:13px;margin:0 0 8px">상반 막장 ${sta(h)} · 현재 ${pc(z&&pat(z.pid))}${nxt?` · 다음 변경까지 <b style="color:var(--ink)">${m1((nxt.sta-h)*d)}m</b>`:' · 남은 변경 없음'}</p>
+      ${ps.length?`<table>${head}<tbody>${rows}</tbody></table>${rest?`<details><summary>나머지 ${ps.length-vis.size}곳 모두 보기</summary><table><tbody>${rest}</tbody></table></details>`:''}`:'<p class="mute">구간 안에 패턴 변경이 없습니다.</p>'}</div>`}).join('')}
+
 /* ---------- 렌더 ---------- */
 function render(){
-  syncSelects();renderCards();sheetTotals();drawStrip();drawDT();drawWk();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
+  syncSelects();renderCards();sheetTotals();renderPchg();drawStrip();drawDT();drawWk();drawSep();renderRate();renderTable();autoFrom();info();if(SH&&dbg.firstChild){syncJump();if(autoFocus&&cfgFresh){const df=defaultFace();if(df){focusFace(df,9);autoFocus=false}}drawOv()}
   if(!dirty){draft=null;renderEditor()}
   $('#sampleBar').hidden=!(cfg.sample||recs.some(r=>r.sample));
   const last=recs.reduce((a,r)=>r.date>a?r.date:a,'');
