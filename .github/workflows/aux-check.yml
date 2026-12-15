@@ -3,36 +3,18 @@ on:
   push:
     branches: [claude/aux-check]
 jobs:
-  fix:
+  read:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: restore itr
+      - name: read records
         run: |
           export URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js) KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js)
           python3 - <<'PY'
-          import json,os,re,urllib.request,urllib.parse
-          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'}
+          import json,os,urllib.request
+          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K}
           get=lambda q:json.load(urllib.request.urlopen(urllib.request.Request(f"{U}/rest/v1/docs?{q}",headers=H)))
-          rows=get('coll=eq.records&select=path,data&limit=5000')
-          fixed={'websmt21fe78vfw1coio':1,'nllwlk4nkbztrgb5msqp':2,
-           'dqzfkr8uwgfpuap9krcu':92,'iqp78bp4zwllmo4qrvj5':93,'rgsicmp3yli0z57mim27':94,'qv3sitocfaynmjhvwh8n':95,'04cbb1676ec04c039c5f':96,'0d0945946234419ba340':97,
-           '5fcaa7e2752a46e98c90':98,'8aa7630aab194a17951e':99,'600eec0e98424286bd69':100,'782a13765c354b8fb40f':101,'ae7e7e7c19164fe3ab0a':102,'6889bf29d14240c88971':103,
-           'c63dab45fe3e4ea2acbf':104,'527574198318487d85b4':105,'19a084eee8ef4b43a97e':197,'31bb9ac71c0948ee8793':198}
-          n=0
-          for r in rows:
-            rid=r['path'].split('/',1)[1];d=dict(r['data']);m=re.match(r'^(?:hw|sup\d*)_?(\d+)[a-z]?$',rid,re.I)
-            if m: want=None
-            elif rid in fixed: want=fixed[rid]
-            else: print('SKIP',rid,d.get('itr'));continue
-            if want is None:
-              if 'itr' not in d: continue
-              old=d.pop('itr')
-            else:
-              old=d.get('itr')
-              if old==want: continue
-              d['itr']=want
-            req=urllib.request.Request(f"{U}/rest/v1/docs?path=eq."+urllib.parse.quote(r['path']),data=json.dumps({'data':d}).encode(),headers=H,method='PATCH')
-            urllib.request.urlopen(req);n+=1;print('FIX',rid,old,'->',want if want is not None else int(m.group(1)))
-          print('CHANGED',n)
+          rows=get('coll=eq.records&select=path,data,updated_at&limit=5000')
+          for r in sorted(rows,key=lambda r:(r['data'].get('face',''),r['data'].get('date',''),r['data'].get('at',''))):
+            d=r['data'];print('R',r['path'].split('/',1)[1],d.get('face'),d.get('part'),d.get('date'),d.get('from'),d.get('to'),'itr=',d.get('itr'),d.get('at'),r['updated_at'],d.get('src',''))
           PY
