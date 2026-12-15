@@ -3,25 +3,19 @@ on:
   push:
     branches: [claude/aux-check]
 jobs:
-  fix:
+  read:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: fix aux positions
+      - name: read 2-2 3-1
         run: |
           export URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js) KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js)
+          curl -s "$URL/rest/v1/docs?coll=eq.records&select=path,data&limit=5000" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > recs.json
           python3 - <<'PY'
-          import json,os,urllib.request
-          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'}
-          ids=['hw003','hw007','hw010','hw036','hw042','hw061','hw004','hw013','hw016','hw030','hw054','hw068','hw082']
-          for i in ids:
-            p='records/'+i
-            r=urllib.request.urlopen(urllib.request.Request(f"{U}/rest/v1/docs?path=eq.{p}&select=data",headers=H))
-            d=json.load(r)[0]['data']
-            assert d.get('aux') and d.get('part')=='U', i
-            print('BEFORE',i,d['from'],d['to'],d.get('auxAt'))
-            d['auxAt']=[d['to']]
-            req=urllib.request.Request(f"{U}/rest/v1/docs?path=eq.{p}",data=json.dumps({'data':d}).encode(),headers={**H,'Prefer':'return=representation'},method='PATCH')
-            out=json.load(urllib.request.urlopen(req))
-            print('AFTER',i,out[0]['data']['from'],out[0]['data']['to'],out[0]['data'].get('auxAt'))
+          import json
+          rs=json.load(open('recs.json'))
+          for r in sorted(rs,key=lambda r:(r['data'].get('face'),r['data'].get('part'),r['data'].get('date'),-min(r['data']['from'],r['data']['to']))):
+            d=r['data']
+            if d.get('face') in ('f2','f3'):
+              print('R',r['path'][8:],d['face'],d['part'],d['date'],d['from'],d['to'],round(abs(d['to']-d['from']),2),d.get('count'),(d.get('memo') or '')[:20])
           PY
