@@ -217,9 +217,9 @@ const auxOf=z=>{if(!z)return null;const n=+z.auxN||0;if(z.aux)return{name:z.aux,
 const angOf=nm=>{const m=String(nm||'').match(/(\d{2,3})\s*°/);return m?m[1]+'°':''};
 const itrOf=r=>{if(r.itr!=null&&r.itr!=='')return +r.itr;const m=String(r.id||'').match(/^(?:hw|sup\d*)_?(\d+)[a-z]?$/i);return m?+m[1]:null};
 const grpOf=f=>f?(String(f.desc||'').split('→')[0].trim()||('@'+Math.round(f.start*100))):'';
-const serOf=r=>grpOf(faceById(r.face))+'|'+r.part;
+const serOf=r=>grpOf(faceById(r.face));
 const serRecs=k=>recs.filter(r=>serOf(r)===k);
-/* 검측서 번호가 없는 기록은 같은 환기구·같은 상/하반 안에서 시공일 순서대로 앞 번호 +1을 받고, 겹치는 뒤 번호는 하나씩 밀림 */
+/* 검측서 번호가 없는 기록은 같은 환기구(상·하반 함께) 안에서 시공일 순서대로 앞 번호 +1을 받고, 겹치는 뒤 번호는 하나씩 밀림 */
 function planItr(){const by={};for(const r of recs)(by[serOf(r)]??=[]).push(r);const ch=[];
   for(const list of Object.values(by)){const nu=list.filter(r=>itrOf(r)==null);if(!nu.length)continue;
     const seq=list.filter(r=>itrOf(r)!=null).sort((x,y)=>itrOf(x)-itrOf(y)||(x.at||'').localeCompare(y.at||''));
@@ -228,7 +228,7 @@ function planItr(){const by={};for(const r of recs)(by[serOf(r)]??=[]).push(r);c
     let prev=0;for(const r of seq){const cur=itrOf(r);const n=cur!=null&&cur>prev?cur:prev+1;if(n!==cur)ch.push({r,n});prev=n}}
   return ch}
 let itrBusy=false;async function fillItr(){if(itrBusy||!db||!canWrite||!recsFresh)return;const ch=planItr();if(!ch.length)return;itrBusy=true;
-  try{for(const x of ch){x.r.itr=x.n;await db.collection('records').doc(x.r.id).update({itr:x.n})}}catch(err){toast(errText(err))}finally{itrBusy=false}}
+  try{for(const x of ch){await db.collection('records').doc(x.r.id).update({itr:x.n})}toast(`검측서 번호 ${ch.length}건을 시공일 순서대로 자동 기입했습니다`)}catch(err){toast(errText(err))}finally{itrBusy=false}}
 const auxPos=r=>r.aux&&r.part==='U'?(Array.isArray(r.auxAt)&&r.auxAt.length?r.auxAt.map(Number).filter(Number.isFinite):[r.from]):[];
 const auxLabel=(r)=>{const ax=auxOf(zoneAt(r.to));const a=angOf(ax?.name),n=+r.auxN||ax?.n||0;return [a,n?n+'본':''].filter(Boolean).join(' ')};
 const spOf=(p,part)=>p?(part==='L'?(+p.spacingL||+p.spacing):+p.spacing):null;
@@ -664,7 +664,7 @@ function renderPchg(){const el=$('#pcList');if(!el)return;document.querySelector
 let itrUndo=(()=>{try{return JSON.parse(localStorage.getItem('itrUndo')||'null')}catch{return null}})();
 function syncUndo(){$('#itrUndo').hidden=!itrUndo;if(itrUndo)$('#itrUndo').title=`${itrUndo.n}건의 검측서 번호를 바꾸기 전으로 되돌립니다`}
 async function moveItr(srcId,dstId){const a=recs.find(r=>r.id===srcId),b=recs.find(r=>r.id===dstId);if(!a||!b||a===b)return;
-  const g=serOf(a);if(g!==serOf(b)){toast('같은 환기구·정거장에서 시작하는 막장의 같은 상/하반끼리만 순서를 바꿀 수 있습니다');return}
+  const g=serOf(a);if(g!==serOf(b)){toast('같은 환기구·정거장에서 시작하는 막장끼리만 순서를 바꿀 수 있습니다');return}
   const ia=itrOf(a),ib=itrOf(b);if(ib==null){toast('끌어다 놓은 기록에 검측서 번호가 없습니다. 그 기록 번호를 먼저 눌러서 넣어 주세요');return}
   if(ia==null){const ch=[{r:a,n:ib},...serRecs(g).filter(r=>r!==a&&itrOf(r)!=null&&itrOf(r)>=ib).map(r=>({r,n:itrOf(r)+1}))];
     return applyItr(ch,`번호 없던 기록을 ${ib}번에 넣고 뒤 번호를 하나씩 밀었습니다 (${ch.length}건 번호 변경)`)}
