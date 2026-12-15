@@ -68,6 +68,7 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 .seg3{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
 .seg3 button{font:inherit;font-size:14px;min-height:40px;min-width:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
 .pcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}.pcg .card{padding:14px 16px}.pcg h3{margin:0 0 2px;font-size:17px}.pcg table{width:100%;font-size:14px;table-layout:fixed}.pcg th:nth-child(1){width:6.5em}.pcg th:nth-child(3){width:5.5em}.pcg td:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcg summary{cursor:pointer;font-size:13px;color:var(--mute);margin-top:6px}.pcg td,.pcg th{padding:6px 6px;text-align:start}.pcg tr.done td{opacity:.45}.pcg tr.pnx td{background:light-dark(#fff4e6,#3a2a17);font-weight:700}.pcg .pd{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.dh{cursor:grab;touch-action:none;user-select:none;color:var(--mute);padding:4px 6px;border-radius:4px}.dh:active{cursor:grabbing}tr.drg td{background:light-dark(#fff4e6,#3a2a17)}tr.dtg td{box-shadow:inset 0 3px 0 var(--up)}tr.dtg.below td{box-shadow:inset 0 -3px 0 var(--up)}
 .stot{font-size:12px;opacity:.8;margin-left:6px;font-weight:400}
 .seg3 button+button{border-left:1px solid var(--line)}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg3 button[data-dpart=U][aria-pressed=true]{background:var(--up);color:#fff}.seg3 button[data-dpart=L][aria-pressed=true]{background:var(--lo);color:#fff}
@@ -135,6 +136,7 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
     <div class="row2"><label>시점 STA<input id="fFrom" autocapitalize="off" autocomplete="off" placeholder="10+250"></label><label>도달 STA (어디까지)<input id="fTo" autocapitalize="off" autocomplete="off" placeholder="10+252.4"></label></div>
     <div id="fInfo" class="info mute">막장과 도달 STA를 넣으면 지보패턴과 지보 수를 계산합니다.</div>
     <div class="row2"><label>지보 수(본)<input id="fCount" type="number" min="0" step="1" placeholder="자동"></label><label class="chk"><input type="checkbox" id="fAux"><span id="fAuxL">보조공법 시공</span></label></div><label id="fAuxNL" hidden>강관 본수 (실제)<input id="fAuxN" type="number" min="0" step="1" placeholder="설계값"></label>
+    <label>검측서 번호<input id="fItr" type="number" min="1" step="1" placeholder="자동"></label>
     <label>메모<input id="fMemo" maxlength="200" autocomplete="off" placeholder="예: 막장 용출수, 여굴"></label>
     <div class="acts"><button class="btn pri" id="fSubmit" type="submit">저장</button><button type="button" class="btn" id="fCancel" hidden>수정 취소</button></div>
     <p id="fMsg" class="msg" role="status"></p>
@@ -159,8 +161,8 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
 
 <section class="band"><div class="wrap">
   <div class="sh"><h2>시공 기록</h2><div class="flt"><div class="seg3" role="group" aria-label="시공 기록 구역"><button type="button" data-qsheet="A">부강</button><button type="button" data-qsheet="B">산하</button></div><select id="qFace" aria-label="막장 필터"></select><select id="qPart" aria-label="상하반 필터"><option value="">상·하반 전체</option><option value="U">상반</option><option value="L">하반</option></select></div></div>
-  <table class="stack"><thead><tr><th>시공일</th><th>막장</th><th>구분</th><th>시점 STA</th><th>도달 STA</th><th class="n">연장(m)</th><th>패턴</th><th class="n">지보(본)</th><th>보조공법</th><th>메모</th><th>관리</th></tr></thead><tbody id="tb"></tbody></table>
-  <div class="acts"><button id="more" class="btn" type="button" hidden>더 보기</button><span id="tsum" class="mute"></span></div>
+  <table class="stack"><thead><tr><th class="n">검측서</th><th>시공일</th><th>막장</th><th>구분</th><th>시점 STA</th><th>도달 STA</th><th class="n">연장(m)</th><th>패턴</th><th class="n">지보(본)</th><th>보조공법</th><th>메모</th><th>관리</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="acts"><button id="more" class="btn" type="button" hidden>더 보기</button><span id="tsum" class="mute"></span><button id="itrUndo" class="btn sm" type="button" hidden>↶ 검측서 순서 되돌리기</button></div>
 </div></section>
 
 <section class="band alt setp" id="settings" hidden role="dialog" aria-modal="true" aria-label="설정"><div class="wrap">
@@ -212,6 +214,10 @@ const chgAt=x=>cfg.changes.find(c=>x>=c.from&&x<c.to);
 const fLong=f=>f.desc?`${f.name} ${f.desc}`:f.name;
 const auxOf=z=>{if(!z)return null;const n=+z.auxN||0;if(z.aux)return{name:z.aux,int:+z.auxInt||0,n};const p=pat(z.pid);return p&&p.aux?{name:p.aux,int:+p.auxInt||0,n}:null};
 const angOf=nm=>{const m=String(nm||'').match(/(\d{2,3})\s*°/);return m?m[1]+'°':''};
+const itrOf=r=>{if(r.itr!=null&&r.itr!=='')return +r.itr;const m=String(r.id||'').match(/^(?:hw|sup\d*)_?(\d+)[a-z]?$/i);return m?+m[1]:null};
+const grpOf=f=>f?(String(f.desc||'').split('→')[0].trim()||('@'+Math.round(f.start*100))):'';
+const grpRecs=g=>recs.filter(r=>grpOf(faceById(r.face))===g);
+const nextItr=f=>{const g=grpOf(f);const ns=grpRecs(g).map(itrOf).filter(Number.isFinite);return ns.length?Math.max(...ns)+1:1};
 const auxPos=r=>r.aux&&r.part==='U'?(Array.isArray(r.auxAt)&&r.auxAt.length?r.auxAt.map(Number).filter(Number.isFinite):[r.from]):[];
 const auxLabel=(r)=>{const ax=auxOf(zoneAt(r.to));const a=angOf(ax?.name),n=+r.auxN||ax?.n||0;return [a,n?n+'본':''].filter(Boolean).join(' ')};
 const spOf=(p,part)=>p?(part==='L'?(+p.spacingL||+p.spacing):+p.spacing):null;
@@ -412,11 +418,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-qsheet]');
 function syncQFace(){const q=$('#qFace').value;$('#qFace').innerHTML='<option value="">막장 전체</option>'+cfg.faces.filter(f=>sheetFor(f)===qSheet).map(f=>`<option value="${esc(f.id)}">${esc(fLong(f))}</option>`).join('');$('#qFace').value=cfg.faces.some(f=>f.id===q&&sheetFor(f)===qSheet)?q:''}
 function renderTable(){syncQFace();
   const qf=$('#qFace').value,qp=$('#qPart').value;document.querySelectorAll('[data-qsheet]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.qsheet===qSheet)));
-  const rs=recs.filter(r=>{const f=faceById(r.face);return (!f||sheetFor(f)===qSheet)&&(!qf||r.face===qf)&&(!qp||r.part===qp)}).sort((a,b)=>a.date===b.date?((b.at||'')>(a.at||'')?1:-1):(a.date<b.date?1:-1));
+  const rs=recs.filter(r=>{const f=faceById(r.face);return (!f||sheetFor(f)===qSheet)&&(!qf||r.face===qf)&&(!qp||r.part===qp)}).sort((a,b)=>a.date!==b.date?(a.date<b.date?1:-1):((itrOf(b)??-1)-(itrOf(a)??-1))||((b.at||'')>(a.at||'')?1:-1));
   const tb=$('#tb');
-  if(!rs.length){tb.innerHTML=`<tr><td colspan="11" class="empty">${recs.length?'조건에 맞는 기록이 없습니다':'아직 시공 기록이 없습니다. 위 입력 폼에서 첫 기록을 남겨 보세요.'}</td></tr>`;$('#more').hidden=true;$('#tsum').textContent='';return}
+  if(!rs.length){tb.innerHTML=`<tr><td colspan="12" class="empty">${recs.length?'조건에 맞는 기록이 없습니다':'아직 시공 기록이 없습니다. 위 입력 폼에서 첫 기록을 남겨 보세요.'}</td></tr>`;$('#more').hidden=true;$('#tsum').textContent='';return}
   tb.innerHTML=rs.slice(0,shown).map(r=>{const f=faceById(r.face);const c=cover(r.from,r.to,r.part);const ax=auxOf(zoneAt((r.from+r.to)/2));
-    return `<tr><td class="s">${esc(r.date)}</td><td>${esc(f?.name||'삭제된 막장')}</td><td><b style="color:var(--${r.part==='U'?'up':'lo'})">${PART[r.part]||''}</b></td><td class="s">${sta(r.from)}</td><td class="s">${sta(r.to)}</td><td class="n">${m1(Math.abs(r.to-r.from))}</td><td class="pt">${c.ps.map(p=>`<span class="s"><i class="pd" style="background:${esc(p.color)}"></i>${esc(p.code)}</span>`).join(' ')}${c.cs.length?' <span class="tag w">변경</span>':''}</td><td class="n">${esc(r.count??c.count)}</td><td>${r.aux?esc((ax?.name||'시공')+(r.auxN||ax?.n?` · ${r.auxN||ax.n}본${r.auxN?'':'(설계)'}`:'')):''}</td><td class="memo" title="${esc(r.memo||'')}">${esc(r.memo||'')}</td><td class="s"><button class="btn sm" type="button" data-e="${esc(r.id)}">수정</button> <button class="btn sm del" type="button" data-d="${esc(r.id)}">삭제</button></td></tr>`}).join('');
+    return `<tr data-rid="${esc(r.id)}"><td class="n s"><span class="dh" title="끌어서 검측서 순서 바꾸기" aria-label="끌어서 순서 바꾸기">↕</span> <b>${itrOf(r)??''}</b></td><td class="s">${esc(r.date)}</td><td>${esc(f?.name||'삭제된 막장')}</td><td><b style="color:var(--${r.part==='U'?'up':'lo'})">${PART[r.part]||''}</b></td><td class="s">${sta(r.from)}</td><td class="s">${sta(r.to)}</td><td class="n">${m1(Math.abs(r.to-r.from))}</td><td class="pt">${c.ps.map(p=>`<span class="s"><i class="pd" style="background:${esc(p.color)}"></i>${esc(p.code)}</span>`).join(' ')}${c.cs.length?' <span class="tag w">변경</span>':''}</td><td class="n">${esc(r.count??c.count)}</td><td>${r.aux?esc((ax?.name||'시공')+(r.auxN||ax?.n?` · ${r.auxN||ax.n}본${r.auxN?'':'(설계)'}`:'')):''}</td><td class="memo" title="${esc(r.memo||'')}">${esc(r.memo||'')}</td><td class="s"><button class="btn sm" type="button" data-e="${esc(r.id)}">수정</button> <button class="btn sm del" type="button" data-d="${esc(r.id)}">삭제</button></td></tr>`}).join('');
   $('#more').hidden=rs.length<=shown;
   const tl=rs.reduce((s,r)=>s+Math.abs(r.to-r.from),0),tc=rs.reduce((s,r)=>s+(+(r.count??cover(r.from,r.to,r.part).count)||0),0);
   $('#tsum').textContent=`${rs.length}건 · 연장 ${m1(tl)}m · 지보 ${tc.toLocaleString('ko-KR')}본`;
@@ -450,7 +456,7 @@ function info(){
 fFace.onchange=()=>{fFrom.dataset.auto='1';autoFrom();info()};
 document.querySelectorAll('input[name=part]').forEach(r=>r.onchange=()=>{fFrom.dataset.auto='1';autoFrom();info()});
 fFrom.oninput=()=>{fFrom.dataset.auto='0';info()};fTo.oninput=info;
-function resetForm(){editId=null;$('#fTitle').textContent='시공 기록 입력';$('#fSubmit').textContent='저장';$('#fCancel').hidden=true;fTo.value='';fCount.value='';fAux.checked=false;$('#fAuxN').value='';$('#fAuxNL').hidden=true;fMemo.value='';fFrom.dataset.auto='1';autoFrom();info()}
+function resetForm(){editId=null;$('#fItr').value='';$('#fTitle').textContent='시공 기록 입력';$('#fSubmit').textContent='저장';$('#fCancel').hidden=true;fTo.value='';fCount.value='';fAux.checked=false;$('#fAuxN').value='';$('#fAuxNL').hidden=true;fMemo.value='';fFrom.dataset.auto='1';autoFrom();info()}
 $('#fCancel').onclick=()=>{resetForm();fMsg.textContent=''};
 function errText(e){const c=e?.code;return c==='invalid_argument'?'저장할 권한이 없거나 값이 올바르지 않습니다.':c==='quota_exceeded'?'저장 공간이 가득 찼습니다. 오래된 기록을 정리해 주세요.':'지금 저장할 수 없습니다. 잠시 후 다시 시도하세요.'+(window.dbReady&&e?.message?` (${e.code||''} ${e.message})`:'')}
 $('#f').onsubmit=async e=>{e.preventDefault();
@@ -461,14 +467,14 @@ $('#f').onsubmit=async e=>{e.preventDefault();
   if((b-a)*dirOf(f)<=0){fMsg.textContent='도달 STA가 굴진 방향과 맞지 않습니다.';return}
   if(!fDate.value){fMsg.textContent='시공일을 입력하세요.';return}
   const c=cover(a,b,pt);const old=editId?recs.find(r=>r.id===editId):null;
-  const rec={face:f.id,part:pt,date:fDate.value,from:a,to:b,count:fCount.value===''?c.count:Math.max(0,Math.round(+fCount.value)),aux:fAux.checked,memo:fMemo.value.trim(),at:old?.at||new Date().toISOString()};if(fAux.checked&&$('#fAuxN').value!=='')rec.auxN=Math.max(0,Math.round(+$('#fAuxN').value));if(old?.seq!=null)rec.seq=old.seq;if(rec.aux&&pt==='U')rec.auxAt=old?.aux&&Array.isArray(old.auxAt)&&old.auxAt.length&&old.from===a?old.auxAt:[a];
+  const rec={face:f.id,part:pt,date:fDate.value,from:a,to:b,count:fCount.value===''?c.count:Math.max(0,Math.round(+fCount.value)),aux:fAux.checked,memo:fMemo.value.trim(),at:old?.at||new Date().toISOString()};{const v=$('#fItr').value;rec.itr=v!==''?Math.round(+v):(old?itrOf(old):nextItr(f))}if(fAux.checked&&$('#fAuxN').value!=='')rec.auxN=Math.max(0,Math.round(+$('#fAuxN').value));if(old?.seq!=null)rec.seq=old.seq;if(rec.aux&&pt==='U')rec.auxAt=old?.aux&&Array.isArray(old.auxAt)&&old.auxAt.length&&old.from===a?old.auxAt:[a];
   if(old?.sample)rec.sample=true;
   $('#fSubmit').disabled=true;
   try{await (editId?db.collection('records').doc(editId):db.collection('records').doc()).set(rec);fMsg.textContent=`${editId?'수정':'저장'}했습니다: ${f.name} ${PART[pt]} ${sta(a)} → ${sta(b)} (지보 ${rec.count}본)`;resetForm()}
   catch(err){fMsg.textContent=errText(err)}finally{$('#fSubmit').disabled=false}
 };
 $('#tb').onclick=async e=>{const eb=e.target.closest('[data-e]'),dbt=e.target.closest('[data-d]');
-  if(eb){const r=recs.find(x=>x.id===eb.dataset.e);if(!r)return;editId=r.id;fFace.value=r.face;document.querySelector(`input[name=part][value=${r.part==='L'?'L':'U'}]`).checked=true;fDate.value=r.date;fFrom.value=sta(r.from);fTo.value=sta(r.to);fCount.value=r.count??'';fAux.checked=!!r.aux;$('#fAuxN').value=r.auxN??'';$('#fAuxNL').hidden=!r.aux;fMemo.value=r.memo||'';$('#fTitle').textContent='시공 기록 수정';$('#fSubmit').textContent='수정 저장';$('#fCancel').hidden=false;fMsg.textContent='';info();$('#entry').scrollIntoView({behavior:'smooth'})}
+  if(eb){const r=recs.find(x=>x.id===eb.dataset.e);if(!r)return;editId=r.id;fFace.value=r.face;document.querySelector(`input[name=part][value=${r.part==='L'?'L':'U'}]`).checked=true;fDate.value=r.date;fFrom.value=sta(r.from);fTo.value=sta(r.to);fCount.value=r.count??'';fAux.checked=!!r.aux;$('#fAuxN').value=r.auxN??'';$('#fAuxNL').hidden=!r.aux;fMemo.value=r.memo||'';$('#fItr').value=itrOf(r)??'';$('#fTitle').textContent='시공 기록 수정';$('#fSubmit').textContent='수정 저장';$('#fCancel').hidden=false;fMsg.textContent='';info();$('#entry').scrollIntoView({behavior:'smooth'})}
   if(dbt&&db){const r=recs.find(x=>x.id===dbt.dataset.d);if(!r)return;const{id,...data}=r;try{await db.collection('records').doc(id).delete();toast(`${r.date} ${PART[r.part]} 기록을 삭제했습니다`,async()=>{try{await db.collection('records').doc(id).set(data)}catch(err){toast(errText(err))}})}catch(err){toast(errText(err))}}
 };
 let tt;function toast(t,undo){const el=$('#toast');el.innerHTML='';const s=document.createElement('span');s.textContent=t;el.append(s);if(undo){const b=document.createElement('button');b.textContent='되돌리기';b.onclick=()=>{el.hidden=true;undo()};el.append(b)}el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,6000)}
@@ -573,7 +579,7 @@ function facesAt(v){return cfg.faces.filter(f=>sheetFor(f)===sheet&&v>=Math.min(
 function hover(e){if(!SH||!vb)return;const p=toSvg(e),pt=partAt(p.y)||dpart,v=snap(XS(p.x),pt),r=dv.getBoundingClientRect();
   const e0=spAt(v+0.001,pt)||spAt(v-0.001,pt);const rc=recs.find(x=>x.part===pt&&v>=Math.min(x.from,x.to)-0.02&&v<=Math.max(x.from,x.to)+0.02&&sheetFor(faceById(x.face)||{start:0,end:0})===sheet);
   const[b0]=bandOf('U'),[,b1]=bandOf('L');const c=$('#dcur');if(c)c.innerHTML=`<line x1="${SX(v)}" x2="${SX(v)}" y1="${b0-10}" y2="${b1+10}" stroke="#111" stroke-dasharray="2 2" class="nss" stroke-width="1"/>`;
-  dtip.textContent=`${sta(v)} · ${PART[pt]}${e0?.p?` · ${e0.p.code} ${m1(e0.s)}m${e0.c?' (변경)':''}`:''}${rc?`\n${rc.date} 시공됨`:''}`;dtip.hidden=false;
+  dtip.textContent=`${sta(v)} · ${PART[pt]}${e0?.p?` · ${e0.p.code} ${m1(e0.s)}m${e0.c?' (변경)':''}`:''}${rc?`\n${itrOf(rc)!=null?'검측서 '+itrOf(rc)+'번 · ':''}${rc.date} 시공됨`:''}`;dtip.hidden=false;
   let x=e.clientX-r.left+14,y=e.clientY-r.top+16;if(x+dtip.offsetWidth>r.width)x=e.clientX-r.left-dtip.offsetWidth-14;if(y+dtip.offsetHeight>r.height)y=e.clientY-r.top-dtip.offsetHeight-12;dtip.style.left=x+'px';dtip.style.top=y+'px'}
 const ptrs=new Map();let drag=null,moved=false;
 dsvg.addEventListener('pointerdown',e=>{if(!vb)return;autoFocus=false;dsvg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===1){moved=false;drag={vb:{...vb},x:e.clientX,y:e.clientY}}else if(ptrs.size===2){const[a,b]=[...ptrs.values()];moved=true;drag={pinch:{d:Math.hypot(a.x-b.x,a.y-b.y)||1,vb:{...vb},cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}}});
@@ -601,7 +607,7 @@ function tapAt(e){if(!SH)return;dtip.hidden=true;const p=toSvg(e);const pt=partA
   if(!fs.length){popCtx=null;pop.innerHTML=`<h3>${sta(v)}</h3><p class="mute">설정된 막장 구간 밖입니다.</p><div class="acts"><button class="btn sm" type="button" data-pc>닫기</button></div>`;placePop(e);return}
   const f=fs.find(f=>(v-headOf(f,pt).sta)*dirOf(f)>0.02)||fs[0],d=dirOf(f),h=headOf(f,pt).sta;
   if((v-h)*d<=0.02){const rc=recs.filter(x=>x.face===f.id&&x.part===pt&&v>=Math.min(x.from,x.to)-0.02&&v<=Math.max(x.from,x.to)+0.02);popCtx=null;
-    pop.innerHTML=`<h3>${esc(f.name)} · ${PART[pt]}</h3><p class="big">${sta(v)}</p>${rc.length?rc.map(x=>`<p>${esc(x.date)} 시공 · ${sta(x.from)}→${sta(x.to)} · ${esc(x.count)}본${x.memo?' · '+esc(x.memo):''}</p>`).join(''):`<p class="mute">현재 ${PART[pt]} 막장(${sta(h)}) 뒤쪽 위치입니다.</p>`}<div class="acts">${rc[0]?`<button class="btn sm" type="button" data-pe="${esc(rc[0].id)}">기록 수정</button>`:''}<button class="btn sm" type="button" data-pc>닫기</button></div>`;placePop(e);return}
+    pop.innerHTML=`<h3>${esc(f.name)} · ${PART[pt]}</h3><p class="big">${sta(v)}</p>${rc.length?rc.map(x=>`<p>${itrOf(x)!=null?'<b>검측서 '+itrOf(x)+'번</b> · ':''}${esc(x.date)} 시공 · ${sta(x.from)}→${sta(x.to)} · ${esc(x.count)}본${x.memo?' · '+esc(x.memo):''}</p>`).join(''):`<p class="mute">현재 ${PART[pt]} 막장(${sta(h)}) 뒤쪽 위치입니다.</p>`}<div class="acts">${rc[0]?`<button class="btn sm" type="button" data-pe="${esc(rc[0].id)}">기록 수정</button>`:''}<button class="btn sm" type="button" data-pc>닫기</button></div>`;placePop(e);return}
   const S=SH[sheet],first=!recs.some(x=>x.face===f.id&&x.part===pt);let n=S.ticks[pt].filter(t=>(t-h)*d>0.05&&(v-t)*d>=-0.05).length;if(first&&S.ticks[pt].some(t=>Math.abs(t-f.start)<0.05)&&Math.abs(h-f.start)<0.05)n+=1;
   const c=cover(h,v,pt),ax=auxOf(zoneAt(h+d*0.001));let w='';
   if(pt==='L'){const U=headOf(f,'U').sta;if((v-U)*d>0.02)w+=`<p class="w">상반 막장(${sta(U)})보다 앞서 있습니다.</p>`}
@@ -610,6 +616,7 @@ function tapAt(e){if(!SH)return;dtip.hidden=true;const p=toSvg(e);const pt=partA
   pop.innerHTML=`<h3>${esc(f.name)} · <span style="color:var(--${pt==='U'?'up':'lo'})">${PART[pt]}</span></h3><p>${sta(h)} → <span class="big">${sta(v)}</span></p><p class="mute">${m1(Math.abs(v-h))}m · ${c.ps.map(p=>esc(p.code)).join(', ')||'패턴 미지정'}</p>${w}
    <div class="row2"><label>시공일<input type="date" id="pDate" value="${today()}"></label><label>지보 수(본)<input type="number" id="pCnt" min="0" step="1" value="${n||c.count}"></label></div>
    ${pt==='U'?`<label class="chk" style="margin-top:6px"><input type="checkbox" id="pAux" onchange="document.getElementById('pAuxNL').hidden=!this.checked"><span>${esc(ax?ax.name:'강관 보강')} 시공 (${sta(h)}에서)</span></label><label id="pAuxNL" hidden>강관 본수 (실제)<input type="number" id="pAuxN" min="0" step="1" placeholder="${ax?.n?'설계 '+ax.n+'본':'설계값'}"></label>`:''}
+   <label>검측서 번호<input type="number" id="pItr" min="1" step="1" value="${nextItr(f)}"></label>
    <label>메모<input id="pMemo" maxlength="200" autocomplete="off"></label>
    <div class="acts"><button class="btn pri sm" type="button" data-ps>저장</button><button class="btn sm" type="button" data-pc>취소</button></div><p class="msg" id="pMsg"></p>`;placePop(e)}
 pop.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -618,7 +625,7 @@ pop.addEventListener('click',async e=>{const t=e.target;
   const pe=t.closest('[data-pe]');if(pe){pop.hidden=true;const b=document.querySelector(`#tb [data-e="${CSS.escape(pe.dataset.pe)}"]`);if(b)b.click();return}
   if(t.closest('[data-ps]')&&popCtx){if(!db){$('#pMsg').textContent='저장소에 연결되지 않았습니다.';return}
     const{f,pt,from,to}=popCtx;const date=$('#pDate').value;if(!date){$('#pMsg').textContent='시공일을 넣어 주세요.';return}
-    const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};if(rec.aux)rec.auxAt=[from];const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
+    const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};{const v=$('#pItr').value;rec.itr=v!==''?Math.round(+v):nextItr(f)}if(rec.aux)rec.auxAt=[from];const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
     t.disabled=true;try{await db.collection('records').doc().set(rec);pop.hidden=true;toast(`${f.name.split(' ')[0]} ${PART[pt]} ${sta(from)}→${sta(to)} · ${rec.count}본 저장`)}catch(err){$('#pMsg').textContent=errText(err)}finally{t.disabled=false}}});
 
 /* ---------- 설계 패턴 바뀌는 지점 ---------- */
@@ -641,6 +648,30 @@ function renderPchg(){const el=$('#pcList');if(!el)return;document.querySelector
     return `<div class="card"><h3>${esc(f.name)} <span class="mute" style="font-size:14px;font-weight:400">${esc(f.desc||'')}</span></h3>
       <p class="mute" style="font-size:13px;margin:0 0 8px">상반 막장 ${sta(h)} · 현재 ${pc(z&&pat(z.pid))}${nxt?` · 다음 변경까지 <b style="color:var(--ink)">${m1((nxt.sta-h)*d)}m</b>`:' · 남은 변경 없음'}</p>
       ${ps.length?`<table>${head}<tbody>${rows}</tbody></table>${rest?`<details><summary>나머지 ${ps.length-vis.size}곳 모두 보기</summary><table><tbody>${rest}</tbody></table></details>`:''}`:'<p class="mute">구간 안에 패턴 변경이 없습니다.</p>'}</div>`}).join('')}
+
+/* ---------- 검측서 번호 순서 바꾸기 ---------- */
+let itrUndo=(()=>{try{return JSON.parse(localStorage.getItem('itrUndo')||'null')}catch{return null}})();
+function syncUndo(){$('#itrUndo').hidden=!itrUndo;if(itrUndo)$('#itrUndo').title=`${itrUndo.n}건의 검측서 번호를 바꾸기 전으로 되돌립니다`}
+async function moveItr(srcId,dstId){const a=recs.find(r=>r.id===srcId),b=recs.find(r=>r.id===dstId);if(!a||!b||a===b)return;
+  const g=grpOf(faceById(a.face));if(g!==grpOf(faceById(b.face))){toast('같은 환기구·정거장에서 시작하는 막장끼리만 순서를 바꿀 수 있습니다');return}
+  const ia=itrOf(a),ib=itrOf(b);if(ia==null||ib==null){toast('검측서 번호가 없는 기록은 먼저 번호를 넣어 주세요');return}
+  const lo=Math.min(ia,ib),hi=Math.max(ia,ib);
+  const seq=grpRecs(g).filter(r=>{const n=itrOf(r);return n!=null&&n>=lo&&n<=hi}).sort((x,y)=>itrOf(x)-itrOf(y)||(x.at||'').localeCompare(y.at||''));
+  const nums=seq.map(itrOf);const order=seq.filter(r=>r!==a);const at=order.indexOf(b);order.splice(ia<ib?at+1:at,0,a);
+  const ch=order.map((r,i)=>({r,n:nums[i]})).filter(x=>itrOf(x.r)!==x.n);if(!ch.length)return;
+  const undo={n:ch.length,list:ch.map(x=>({id:x.r.id,prev:x.r.itr??null}))};
+  try{for(const x of ch)await db.collection('records').doc(x.r.id).update({itr:x.n});itrUndo=undo;localStorage.setItem('itrUndo',JSON.stringify(undo));syncUndo();toast(`검측서 ${ia}번을 ${ib}번 자리로 옮겼습니다 (${ch.length}건 번호 변경)`)}catch(err){toast(errText(err))}}
+$('#itrUndo').onclick=async()=>{if(!itrUndo||!db)return;const b=$('#itrUndo');b.disabled=true;
+  try{for(const x of itrUndo.list)await db.collection('records').doc(x.id).update({itr:x.prev});toast(`${itrUndo.n}건의 검측서 번호를 되돌렸습니다`);itrUndo=null;localStorage.removeItem('itrUndo');syncUndo()}catch(err){toast(errText(err))}finally{b.disabled=false}};
+{let drag=null;const tb=$('#tb');
+  const clear=()=>tb.querySelectorAll('.drg,.dtg').forEach(x=>x.classList.remove('drg','dtg','below'));
+  tb.addEventListener('pointerdown',e=>{const h=e.target.closest('.dh');if(!h||!db)return;const tr=h.closest('tr');e.preventDefault();h.setPointerCapture(e.pointerId);drag={id:tr.dataset.rid,y:e.clientY,tgt:null};tr.classList.add('drg')});
+  tb.addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('tr[data-rid]');tb.querySelectorAll('.dtg').forEach(x=>x.classList.remove('dtg','below'));
+    if(el&&el.dataset.rid!==drag.id){el.classList.add('dtg');if(e.clientY>drag.y)el.classList.add('below');drag.tgt=el.dataset.rid}else drag.tgt=null;
+    const r=tb.closest('table').getBoundingClientRect();if(e.clientY<60)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12)});
+  const end=async e=>{if(!drag)return;const d=drag;drag=null;clear();if(d.tgt)await moveItr(d.id,d.tgt)};
+  tb.addEventListener('pointerup',end);tb.addEventListener('pointercancel',()=>{drag=null;clear()})}
+syncUndo();
 
 /* ---------- 렌더 ---------- */
 function render(){
