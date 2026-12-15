@@ -3,29 +3,18 @@ on:
   push:
     branches: [claude/aux-check]
 jobs:
-  fix:
+  read:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: set face ends
+      - name: read records
         run: |
           export URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js) KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js)
           python3 - <<'PY'
           import json,os,urllib.request
-          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'}
+          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K}
           get=lambda q:json.load(urllib.request.urlopen(urllib.request.Request(f"{U}/rest/v1/docs?{q}",headers=H)))
-          cfg=get('path=eq.config/main&select=data')[0]['data']
-          recs=[r['data'] for r in get('coll=eq.records&select=data&limit=5000')]
-          new={'f1':2846.25,'f2':2846.25,'f5':4637.9,'f6':4637.9,'f7':5856.19}
-          for f in cfg['faces']:
-            if f['id'] not in new: continue
-            d=1 if f['end']>f['start'] else -1
-            far=max([(r['to']-f['start'])*d for r in recs if r.get('face')==f['id']]+[0])
-            nl=(new[f['id']]-f['start'])*d
-            print('FACE',f['id'],f['name'],'start',f['start'],'end',f['end'],'->',new[f['id']],'len',round(nl,2),'done',round(far,2))
-            assert nl>0 and far<=nl+1e-6, f['id']
-            f['end']=new[f['id']]
-          req=urllib.request.Request(f"{U}/rest/v1/docs?path=eq.config/main",data=json.dumps({'data':cfg}).encode(),headers={**H,'Prefer':'return=representation'},method='PATCH')
-          out=json.load(urllib.request.urlopen(req))[0]['data']
-          for f in out['faces']: print('AFTER',f['id'],f['name'],f['start'],f['end'],round(abs(f['end']-f['start']),2))
+          rows=get('coll=eq.records&select=path,data,updated_at&limit=5000')
+          for r in sorted(rows,key=lambda r:(r['data'].get('face',''),r['data'].get('date',''),r['data'].get('at',''))):
+            d=r['data'];print('R',r['path'].split('/',1)[1],d.get('face'),d.get('part'),d.get('date'),d.get('from'),d.get('to'),'itr=',d.get('itr'),d.get('at'),r['updated_at'],d.get('src',''))
           PY
