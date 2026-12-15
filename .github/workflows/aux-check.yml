@@ -3,19 +3,29 @@ on:
   push:
     branches: [claude/aux-check]
 jobs:
-  read:
+  fix:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: read 2-2 3-1
+      - name: set face ends
         run: |
           export URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js) KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js)
-          curl -s "$URL/rest/v1/docs?coll=eq.records&select=path,data&limit=5000" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > recs.json
           python3 - <<'PY'
-          import json
-          rs=json.load(open('recs.json'))
-          for r in sorted(rs,key=lambda r:(r['data'].get('face'),r['data'].get('part'),r['data'].get('date'),-min(r['data']['from'],r['data']['to']))):
-            d=r['data']
-            if d.get('face') in ('f2','f3'):
-              print('R',r['path'][8:],d['face'],d['part'],d['date'],d['from'],d['to'],round(abs(d['to']-d['from']),2),d.get('count'),(d.get('memo') or '')[:20])
+          import json,os,urllib.request
+          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'}
+          get=lambda q:json.load(urllib.request.urlopen(urllib.request.Request(f"{U}/rest/v1/docs?{q}",headers=H)))
+          cfg=get('path=eq.config/main&select=data')[0]['data']
+          recs=[r['data'] for r in get('coll=eq.records&select=data&limit=5000')]
+          new={'f1':2846.25,'f2':2846.25,'f5':4637.9,'f6':4637.9,'f7':5856.19}
+          for f in cfg['faces']:
+            if f['id'] not in new: continue
+            d=1 if f['end']>f['start'] else -1
+            far=max([(r['to']-f['start'])*d for r in recs if r.get('face')==f['id']]+[0])
+            nl=(new[f['id']]-f['start'])*d
+            print('FACE',f['id'],f['name'],'start',f['start'],'end',f['end'],'->',new[f['id']],'len',round(nl,2),'done',round(far,2))
+            assert nl>0 and far<=nl+1e-6, f['id']
+            f['end']=new[f['id']]
+          req=urllib.request.Request(f"{U}/rest/v1/docs?path=eq.config/main",data=json.dumps({'data':cfg}).encode(),headers={**H,'Prefer':'return=representation'},method='PATCH')
+          out=json.load(urllib.request.urlopen(req))[0]['data']
+          for f in out['faces']: print('AFTER',f['id'],f['name'],f['start'],f['end'],round(abs(f['end']-f['start']),2))
           PY
