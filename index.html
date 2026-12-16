@@ -73,6 +73,13 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 .stot{font-size:12px;opacity:.8;margin-left:6px;font-weight:400}
 .seg3 button+button{border-left:1px solid var(--line)}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg3 button[data-dpart=U][aria-pressed=true]{background:var(--up);color:#fff}.seg3 button[data-dpart=L][aria-pressed=true]{background:var(--lo);color:#fff}
+.ptitle{display:none}
+@media print{@page{size:A3 landscape;margin:8mm}
+  html,body{background:#fff!important}body *{visibility:hidden}
+  #ptitle,#ptitle *,#dv,#dv *{visibility:visible}
+  #ptitle{display:block;position:absolute;left:0;top:0;font:600 14pt "IBM Plex Sans KR",system-ui,sans-serif;color:#000}
+  #dv{position:absolute!important;left:0;top:10mm;border:1px solid #999!important;border-radius:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #dtip,#pop,#dload{display:none!important}}
 .dv{position:relative;height:clamp(320px,56vh,600px);background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .dv svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #dbg .lines path,.nss{vector-effect:non-scaling-stroke}#dbg .lines path{stroke-width:.6px}
@@ -105,7 +112,9 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
       <div class="seg3" role="group" aria-label="상반 하반"><button type="button" data-dpart="U" aria-pressed="true">상반</button><button type="button" data-dpart="L">하반</button></div>
       <select id="djump" aria-label="막장으로 이동"></select>
       <div class="seg3" role="group" aria-label="확대"><button type="button" id="zout" aria-label="축소">−</button><button type="button" id="zin" aria-label="확대">+</button><button type="button" id="zall">전체</button></div>
+      <button type="button" class="btn sm" id="dprint" title="지금 보이는 도면을 인쇄하거나 PDF로 저장">인쇄·PDF</button>
     </div></div>
+  <div id="ptitle" class="ptitle"></div>
   <div class="dv" id="dv"><svg id="dsvg" preserveAspectRatio="none" role="img" aria-label="굴착작업현황 도면"><g id="dbg"></g><g id="dov"></g></svg><div id="dlab" class="dlab"></div><div id="dtip" class="tip" hidden></div><div id="pop" class="pop" hidden></div><div id="dload" class="dload">도면 불러오는 중…</div></div>
   <p class="mute" style="font-size:14px">도면의 <b>지보 작업사항</b> 줄에서 상반(위 칸)이나 하반(아래 칸)을 누르면, 현재 막장부터 누른 지보 위치까지를 오늘 설치한 지보로 입력합니다. 끌면 이동하고, 휠·두 손가락·버튼으로 확대해요. 주황색은 상반, 파란색은 하반이고 오늘 입력한 것은 더 진하게 보여요.</p>
   <div id="today" class="today"></div>
@@ -135,6 +144,7 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
     <div class="seg" role="radiogroup" aria-label="상반 하반"><label><input type="radio" name="part" value="U" checked><span>상반</span></label><label><input type="radio" name="part" value="L"><span>하반</span></label></div>
     <label>시공일<input type="date" id="fDate" required></label>
     <div class="row2"><label>시점 STA<input id="fFrom" autocapitalize="off" autocomplete="off" placeholder="10+250"></label><label>도달 STA (어디까지)<input id="fTo" autocapitalize="off" autocomplete="off" placeholder="10+252.4"></label></div>
+    <label>실제 패턴<select id="fPat"><option value="">설계대로</option></select></label>
     <div id="fInfo" class="info mute">막장과 도달 STA를 넣으면 지보패턴과 지보 수를 계산합니다.</div>
     <div class="row2"><label>지보 수(본)<input id="fCount" type="number" min="0" step="1" placeholder="자동"></label><label class="chk"><input type="checkbox" id="fAux"><span id="fAuxL">보조공법 시공</span></label></div><label id="fAuxNL" hidden>강관 본수 (실제)<input id="fAuxN" type="number" min="0" step="1" placeholder="설계값"></label>
     <label>검측서 번호<input id="fItr" type="number" min="1" step="1" placeholder="자동"></label>
@@ -230,6 +240,10 @@ function planItr(){const by={};for(const r of recs)(by[serOf(r)]??=[]).push(r);c
 let itrBusy=false,itrT=0;function fillItr(){clearTimeout(itrT);itrT=setTimeout(fillItrNow,2500)}
 async function fillItrNow(){if(itrBusy||!db||!canWrite||!recsFresh)return;const ch=planItr();if(!ch.length)return;itrBusy=true;
   try{for(const x of ch){itrDone.add(x.r.id);await db.collection('records').doc(x.r.id).update({itr:x.n})}toast(`검측서 번호 ${ch.length}건을 시공일 순서대로 자동 기입했습니다`)}catch(err){toast(errText(err))}finally{itrBusy=false}}
+/* 입력 폼의 '실제 패턴': 기록 구간을 설정의 변경 구간으로 등록(rid로 기록과 연결) */
+function patChg(a,b,rid){const pid=$('#fPat').value;if(!pid)return null;const lo=Math.min(a,b),hi=Math.max(a,b);return{id:'c'+uid(),from:lo,to:hi,pid,spacing:null,spacingL:null,reason:'시공 기록 입력에서 변경',date:fDate.value||'',rid}}
+function withPat(a,b,fn){const c=patChg(a,b,'_tmp');if(!c)return fn();const keep=cfg.changes;cfg.changes=[...keep.filter(x=>x.rid!==editId),c].sort((x,y)=>x.from-y.from);try{return fn()}finally{cfg.changes=keep}}
+async function syncPatChg(rid,c){const list=cfg.changes.filter(x=>x.rid!==rid);if(c)list.push(c);if(!c&&list.length===cfg.changes.length)return;list.sort((x,y)=>x.from-y.from);await db.doc('config/main').update({changes:list})}
 const auxPos=r=>r.aux&&r.part==='U'?(Array.isArray(r.auxAt)&&r.auxAt.length?r.auxAt.map(Number).filter(Number.isFinite):[r.from]):[];
 const auxLabel=(r)=>{const ax=auxOf(zoneAt(r.to));const a=angOf(ax?.name),n=+r.auxN||ax?.n||0;return [a,n?n+'본':''].filter(Boolean).join(' ')};
 const spOf=(p,part)=>p?(part==='L'?(+p.spacingL||+p.spacing):+p.spacing):null;
@@ -449,15 +463,17 @@ const partVal=()=>document.querySelector('input[name=part]:checked').value;
 let faceKey='';
 function syncSelects(){const k=JSON.stringify(cfg.faces.map(f=>[f.id,f.name]));if(k===faceKey)return;faceKey=k;const cur=fFace.value,q=$('#qFace').value;
   fFace.innerHTML=cfg.faces.map(f=>`<option value="${esc(f.id)}">${esc(fLong(f))}</option>`).join('')||'<option value="">설정에서 막장을 추가하세요</option>';if(cfg.faces.some(f=>f.id===cur))fFace.value=cur;
+  {const fp=$('#fPat'),pv=fp.value;fp.innerHTML='<option value="">설계대로</option>'+cfg.patterns.map(p=>`<option value="${esc(p.id)}">${esc(p.code||'(이름 없음)')}</option>`).join('');if(cfg.patterns.some(p=>p.id===pv))fp.value=pv}
   $('#qFace').innerHTML='<option value="">막장 전체</option>'+cfg.faces.map(f=>`<option value="${esc(f.id)}">${esc(fLong(f))}</option>`).join('');$('#qFace').value=q}
 function autoFrom(){if(editId||fFrom.dataset.auto!=='1'||document.activeElement===fFrom)return;const f=faceById(fFace.value);fFrom.value=f?sta(headOf(f,partVal()).sta):''}
 function info(){
   const f=faceById(fFace.value),el=$('#fInfo');if(!f){el.textContent='설정에서 막장을 먼저 추가하세요.';return}
   const a=parseSta(fFrom.value),b=parseSta(fTo.value),d=dirOf(f),pt=partVal();
+  {const z0=a!=null?zoneAt(a+d*0.001):null;$('#fPat').options[0].textContent='설계대로'+(z0&&pat(z0.pid)?` (${pat(z0.pid).code})`:'')}
   const na=pt==='U'?nextAux(f):null;const e0=a!=null?spAt(a+d*0.001,pt):null;const ax0=a!=null?auxOf(zoneAt(a+d*0.001)):null;
   $('#fAuxL').textContent=(ax0?ax0.name:'보조공법')+' 시공 (시점 STA에서)';$('#fAuxN').placeholder=ax0?.n?`설계 ${ax0.n}본`:'설계값';
   if(a==null||b==null){el.innerHTML=`현재 ${PART[pt]} 막장 <b>${sta(headOf(f,pt).sta)}</b>${e0?.p?` · 패턴 <b>${esc(e0.p.code)}</b> (${PART[pt]} 지보간격 ${m1(e0.s)}m${e0.c?', 변경 적용':''})`:''}. 도달 STA를 입력하세요.`;fCount.placeholder='자동';return}
-  const len=(b-a)*d;const c=cover(a,b,pt);fCount.placeholder=c.count+' (자동)';
+  const len=(b-a)*d;const c=withPat(a,b,()=>cover(a,b,pt));fCount.placeholder=c.count+' (자동)';
   let h=len<=0?`<span class="w">도달 STA가 굴진 방향(${d>0?'STA 증가':'STA 감소'})과 맞지 않습니다.</span>`:`연장 <b>${m1(len)}m</b> · 패턴 <b>${c.ps.map(p=>esc(p.code)+' '+m1(spOf(p,pt))+'m').join(', ')||'미지정'}</b> → 지보 약 <b>${c.count}본</b>`;
   for(const cc of c.cs){const ee=spAt(Math.max(cc.from,Math.min(a,b))+0.001,pt);h+=`<br><span class="w">변경 구간 ${sta(cc.from)}~${sta(cc.to)}: 지보간격 ${ee?m1(ee.ds)+'→'+m1(ee.s)+'m':''}${cc.reason?' ('+esc(cc.reason)+')':''}</span>`}
   if((b-f.end)*d>0.001)h+=`<br><span class="w">막장 종점(${sta(f.end)})을 넘습니다.</span>`;
@@ -467,8 +483,8 @@ function info(){
 }
 fFace.onchange=()=>{fFrom.dataset.auto='1';autoFrom();info()};
 document.querySelectorAll('input[name=part]').forEach(r=>r.onchange=()=>{fFrom.dataset.auto='1';autoFrom();info()});
-fFrom.oninput=()=>{fFrom.dataset.auto='0';info()};fTo.oninput=info;
-function resetForm(){editId=null;$('#fItr').value='';$('#fTitle').textContent='시공 기록 입력';$('#fSubmit').textContent='저장';$('#fCancel').hidden=true;fTo.value='';fCount.value='';fAux.checked=false;$('#fAuxN').value='';$('#fAuxNL').hidden=true;fMemo.value='';fFrom.dataset.auto='1';autoFrom();info()}
+fFrom.oninput=()=>{fFrom.dataset.auto='0';info()};fTo.oninput=info;$('#fPat').onchange=info;
+function resetForm(){editId=null;$('#fItr').value='';$('#fPat').value='';$('#fTitle').textContent='시공 기록 입력';$('#fSubmit').textContent='저장';$('#fCancel').hidden=true;fTo.value='';fCount.value='';fAux.checked=false;$('#fAuxN').value='';$('#fAuxNL').hidden=true;fMemo.value='';fFrom.dataset.auto='1';autoFrom();info()}
 $('#fCancel').onclick=()=>{resetForm();fMsg.textContent=''};
 function errText(e){const c=e?.code;return c==='invalid_argument'?'저장할 권한이 없거나 값이 올바르지 않습니다.':c==='quota_exceeded'?'저장 공간이 가득 찼습니다. 오래된 기록을 정리해 주세요.':'지금 저장할 수 없습니다. 잠시 후 다시 시도하세요.'+(window.dbReady&&e?.message?` (${e.code||''} ${e.message})`:'')}
 $('#f').onsubmit=async e=>{e.preventDefault();
@@ -478,16 +494,16 @@ $('#f').onsubmit=async e=>{e.preventDefault();
   if(a==null||b==null){fMsg.textContent='시점과 도달 STA를 입력하세요. 예: 10+252.4';return}
   if((b-a)*dirOf(f)<=0){fMsg.textContent='도달 STA가 굴진 방향과 맞지 않습니다.';return}
   if(!fDate.value){fMsg.textContent='시공일을 입력하세요.';return}
-  const c=cover(a,b,pt);const old=editId?recs.find(r=>r.id===editId):null;
+  const old=editId?recs.find(r=>r.id===editId):null;const c=withPat(a,b,()=>cover(a,b,pt));
   const rec={face:f.id,part:pt,date:fDate.value,from:a,to:b,count:fCount.value===''?c.count:Math.max(0,Math.round(+fCount.value)),aux:fAux.checked,memo:fMemo.value.trim(),at:old?.at||new Date().toISOString()};{const v=$('#fItr').value;const n=v!==''?Math.round(+v):(old?itrOf(old):null);if(n!=null)rec.itr=n}if(fAux.checked&&$('#fAuxN').value!=='')rec.auxN=Math.max(0,Math.round(+$('#fAuxN').value));if(old?.seq!=null)rec.seq=old.seq;if(rec.aux&&pt==='U')rec.auxAt=old?.aux&&Array.isArray(old.auxAt)&&old.auxAt.length&&old.from===a?old.auxAt:[a];
   if(old?.sample)rec.sample=true;
   $('#fSubmit').disabled=true;
-  try{await (editId?db.collection('records').doc(editId):db.collection('records').doc()).set(rec);fMsg.textContent=`${editId?'수정':'저장'}했습니다: ${f.name} ${PART[pt]} ${sta(a)} → ${sta(b)} (지보 ${rec.count}본)`;resetForm()}
+  try{const rid=editId||(Date.now().toString(36)+uid()+uid());await db.collection('records').doc(rid).set(rec);await syncPatChg(rid,patChg(a,b,rid));fMsg.textContent=`${editId?'수정':'저장'}했습니다: ${f.name} ${PART[pt]} ${sta(a)} → ${sta(b)} (지보 ${rec.count}본)`;resetForm()}
   catch(err){fMsg.textContent=errText(err)}finally{$('#fSubmit').disabled=false}
 };
 $('#tb').onclick=async e=>{const eb=e.target.closest('[data-e]'),dbt=e.target.closest('[data-d]');
-  if(eb){const r=recs.find(x=>x.id===eb.dataset.e);if(!r)return;editId=r.id;fFace.value=r.face;document.querySelector(`input[name=part][value=${r.part==='L'?'L':'U'}]`).checked=true;fDate.value=r.date;fFrom.value=sta(r.from);fTo.value=sta(r.to);fCount.value=r.count??'';fAux.checked=!!r.aux;$('#fAuxN').value=r.auxN??'';$('#fAuxNL').hidden=!r.aux;fMemo.value=r.memo||'';$('#fItr').value=itrOf(r)??'';$('#fTitle').textContent='시공 기록 수정';$('#fSubmit').textContent='수정 저장';$('#fCancel').hidden=false;fMsg.textContent='';info();$('#entry').scrollIntoView({behavior:'smooth'})}
-  if(dbt&&db){const r=recs.find(x=>x.id===dbt.dataset.d);if(!r)return;const{id,...data}=r;try{await db.collection('records').doc(id).delete();toast(`${r.date} ${PART[r.part]} 기록을 삭제했습니다`,async()=>{try{await db.collection('records').doc(id).set(data)}catch(err){toast(errText(err))}})}catch(err){toast(errText(err))}}
+  if(eb){const r=recs.find(x=>x.id===eb.dataset.e);if(!r)return;editId=r.id;fFace.value=r.face;document.querySelector(`input[name=part][value=${r.part==='L'?'L':'U'}]`).checked=true;fDate.value=r.date;fFrom.value=sta(r.from);fTo.value=sta(r.to);fCount.value=r.count??'';fAux.checked=!!r.aux;$('#fAuxN').value=r.auxN??'';$('#fAuxNL').hidden=!r.aux;fMemo.value=r.memo||'';$('#fItr').value=itrOf(r)??'';{const ch=cfg.changes.find(x=>x.rid===r.id);$('#fPat').value=ch&&cfg.patterns.some(p=>p.id===ch.pid)?ch.pid:''}$('#fTitle').textContent='시공 기록 수정';$('#fSubmit').textContent='수정 저장';$('#fCancel').hidden=false;fMsg.textContent='';info();$('#entry').scrollIntoView({behavior:'smooth'})}
+  if(dbt&&db){const r=recs.find(x=>x.id===dbt.dataset.d);if(!r)return;const{id,...data}=r;try{await db.collection('records').doc(id).delete();await syncPatChg(id,null);toast(`${r.date} ${PART[r.part]} 기록을 삭제했습니다`,async()=>{try{await db.collection('records').doc(id).set(data)}catch(err){toast(errText(err))}})}catch(err){toast(errText(err))}}
 };
 let tt;function toast(t,undo){const el=$('#toast');el.innerHTML='';const s=document.createElement('span');s.textContent=t;el.append(s);if(undo){const b=document.createElement('button');b.textContent='되돌리기';b.onclick=()=>{el.hidden=true;undo()};el.append(b)}el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,6000)}
 
@@ -518,7 +534,7 @@ $('#sSave').onclick=async()=>{const m=$('#sMsg');
   draft.faces.forEach((f,i)=>{const s=parseSta(f.start),e=parseSta(f.end);if(s==null||e==null||s===e)errs.push(`막장 ${i+1}행 STA`);else out.faces.push({id:f.id,name:String(f.name||'막장').trim(),desc:String(f.desc||'').trim(),start:s,end:e})});
   draft.patterns.forEach((p,i)=>{const sp=num(p.spacing);if(!(sp>0))errs.push(`패턴 ${i+1}행 지보간격`);else out.patterns.push({id:p.id,code:String(p.code||'').trim()||'P',spacing:sp,spacingL:num(p.spacingL)>0?+p.spacingL:sp,aux:String(p.aux||'').trim(),auxInt:Math.max(0,num(p.auxInt)||0),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#c98b4a',note:String(p.note||'').trim()})});
   draft.zones.forEach((z,i)=>{let a=parseSta(z.from),b=parseSta(z.to);if(a==null||b==null||a===b||!out.patterns.some(p=>p.id===z.pid))errs.push(`구간 ${i+1}행`);else{if(a>b)[a,b]=[b,a];out.zones.push({id:z.id,from:a,to:b,pid:z.pid,aux:String(z.aux||'').trim(),auxInt:Math.max(0,num(z.auxInt)||0),al:z.al==='직선'||z.al==='곡선'?z.al:'',auxN:num(z.auxN)>0?Math.round(num(z.auxN)):0})}});
-  draft.changes.forEach((c,i)=>{let a=parseSta(c.from),b=parseSta(c.to);const s1=c.spacing===''||c.spacing==null?null:num(c.spacing),s2=c.spacingL===''||c.spacingL==null?null:num(c.spacingL);if(a==null||b==null||a===b||(s1!=null&&!(s1>0))||(s2!=null&&!(s2>0))||(!c.pid&&s1==null&&s2==null))errs.push(`변경 ${i+1}행`);else{if(a>b)[a,b]=[b,a];out.changes.push({id:c.id,from:a,to:b,pid:out.patterns.some(p=>p.id===c.pid)?c.pid:'',spacing:s1,spacingL:s2,reason:String(c.reason||'').trim(),date:String(c.date||'')})}});
+  draft.changes.forEach((c,i)=>{let a=parseSta(c.from),b=parseSta(c.to);const s1=c.spacing===''||c.spacing==null?null:num(c.spacing),s2=c.spacingL===''||c.spacingL==null?null:num(c.spacingL);if(a==null||b==null||a===b||(s1!=null&&!(s1>0))||(s2!=null&&!(s2>0))||(!c.pid&&s1==null&&s2==null))errs.push(`변경 ${i+1}행`);else{if(a>b)[a,b]=[b,a];out.changes.push({id:c.id,from:a,to:b,pid:out.patterns.some(p=>p.id===c.pid)?c.pid:'',spacing:s1,spacingL:s2,reason:String(c.reason||'').trim(),date:String(c.date||''),...(c.rid?{rid:c.rid}:{})})}});
   out.changes.sort((a,b)=>a.from-b.from);
   out.zones.sort((a,b)=>a.from-b.from);for(let i=1;i<out.zones.length;i++)if(out.zones[i].from<out.zones[i-1].to-1e-6)errs.push(`구간 겹침 ${sta(out.zones[i].from)}`);
   if(errs.length){m.textContent='확인 필요: '+errs.join(', ');return}
@@ -608,6 +624,10 @@ $('#zout').onclick=()=>{const r=dv.getBoundingClientRect();zoomAt({...vb},1.6,r.
 $('#zall').onclick=()=>{const S=SH?.[sheet];if(!S)return;viewAt(S.W/2,S.H/2,dv.clientWidth/S.W)};
 $('#djump').onchange=e=>{const f=faceById(e.target.value);if(f)focusFace(f,10)};
 document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>loadSheet(b.dataset.sheet));
+/* 인쇄·PDF: 화면에 보이는 도면(확대 상태 그대로)을 A3 가로 한 장에 맞춰 인쇄 */
+$('#dprint').onclick=()=>{const nm=document.querySelector(`[data-sheet="${sheet}"]`)?.firstChild?.textContent||'';$('#ptitle').textContent=`굴착작업현황 ${nm} · ${today()} 기준`;window.print()};
+addEventListener('beforeprint',()=>{const w=dv.clientWidth,h=dv.clientHeight;if(!w)return;const pw=1520,ph=1000;const z=Math.min(pw/w,ph/h);dv.style.width=w+'px';dv.style.height=h+'px';dv.style.zoom=z});
+addEventListener('afterprint',()=>{dv.style.zoom='';dv.style.width='';dv.style.height=''});
 document.querySelectorAll('[data-dpart]').forEach(b=>b.onclick=()=>{dpart=b.dataset.dpart;document.querySelectorAll('[data-dpart]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
 let lastPpm=9,autoFocus=true;
 const dro=new ResizeObserver(()=>{if(!vb)return;viewAt(vb.x+vb.w/2,vb.y+vb.h/2,lastPpm)});dro.observe(dv);
