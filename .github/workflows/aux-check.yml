@@ -3,18 +3,22 @@ on:
   push:
     branches: [claude/aux-check]
 jobs:
-  read:
+  fix:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: read records
+      - name: add drawing note
         run: |
           export URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" config.js) KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" config.js)
           python3 - <<'PY'
           import json,os,urllib.request
-          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K}
+          U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'}
           get=lambda q:json.load(urllib.request.urlopen(urllib.request.Request(f"{U}/rest/v1/docs?{q}",headers=H)))
-          rows=get('coll=eq.records&select=path,data,updated_at&limit=5000')
-          for r in sorted(rows,key=lambda r:(r['data'].get('face',''),r['data'].get('date',''),r['data'].get('at',''))):
-            d=r['data'];print('R',r['path'].split('/',1)[1],d.get('face'),d.get('part'),d.get('date'),d.get('from'),d.get('to'),'itr=',d.get('itr'),d.get('at'),r['updated_at'],d.get('src',''))
+          cfg=get('path=eq.config/main&select=data')[0]['data']
+          notes=[n for n in cfg.get('notes',[]) if n.get('id')!='n_rb1']
+          notes.append({'id':'n_rb1','from':5267.3,'to':5286.1,'text':'보강 록볼트 빼고 시스템 록볼트만 막장당 4개 시공 (좌우 대칭)'})
+          cfg['notes']=sorted(notes,key=lambda n:n['from'])
+          req=urllib.request.Request(f"{U}/rest/v1/docs?path=eq.config/main",data=json.dumps({'data':cfg}).encode(),headers={**H,'Prefer':'return=representation'},method='PATCH')
+          out=json.load(urllib.request.urlopen(req))[0]['data']
+          print('NOTES',json.dumps(out.get('notes'),ensure_ascii=False));print('FACES',len(out['faces']),'ZONES',len(out['zones']),'CHANGES',len(out.get('changes',[])))
           PY
