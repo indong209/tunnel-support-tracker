@@ -158,6 +158,7 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
     <div class="fig" id="sepWrap"><svg id="sep" role="img" aria-label="날짜별 상하반 이격거리"></svg></div><div id="sepNow" class="mute" style="font-size:13px;margin-top:6px"></div></div>
   <div class="card"><div class="sh"><h2>패턴별 평균 굴진 속도</h2></div>
     <p class="mute" style="margin:0 0 8px;font-size:13px">기록의 도달 STA가 속한 지보패턴 기준입니다. 일평균은 7일 넘게 기록이 없던 기간을 빼고 계산하며, 잔여 연장과 예상 일수는 이 일평균으로 추정합니다.</p>
+    <div class="legend" style="margin-bottom:2px"><span><i style="background:var(--up)"></i>상반</span><span><i style="background:var(--lo)"></i>하반</span><span class="mute">막대: 일평균(m/일)</span></div><div id="rtChart" style="margin-bottom:10px"></div>
     <div class="scroll"><table class="rt"><thead><tr><th>패턴</th><th>구분</th><th class="n">시공 연장(m)</th><th class="n">시공일</th><th class="n">m/시공일</th><th class="n">m/일</th><th class="n">잔여(m)</th><th class="n">예상(일)*</th></tr></thead><tbody id="rtb"></tbody></table></div><p class="mute" style="font-size:13px;margin:8px 0 0">* 잔여는 모든 구간의 남은 연장을 합친 값이고, 예상 일수는 한 막장이 그 속도로 혼자 굴진한다고 볼 때의 값입니다. 여러 막장이 동시에 굴진하면 더 짧아집니다.</p><p id="rtNone" class="mute" style="font-size:13px;margin:6px 0 0"></p></div>
 </div></section>
 
@@ -424,6 +425,14 @@ function renderRate(){
   let tl={U:[0,0],L:[0,0]};
   const out=rows.map(a=>{const p=pat(a.pid),nd=a.days.size,rd=nd?a.len/nd:null,rc=a.cal?a.len/a.cal:null,eta=rc&&a.rem?Math.ceil(a.rem/rc):null;
     return `<tr><td class="pt"><span class="s"><i class="pd" style="background:${esc(p?.color||'#ccc')}"></i>${esc(p?.code||'?')}</span></td><td><b style="color:var(--${a.pt==='U'?'up':'lo'})">${PART[a.pt]}</b></td><td class="n">${a.len?m1(a.len):'–'}</td><td class="n">${nd||'–'}</td><td class="n">${rd!=null?rd.toFixed(2):'–'}</td><td class="n">${rc!=null?rc.toFixed(2):'–'}</td><td class="n">${a.rem?m1(a.rem):'–'}</td><td class="n">${eta??'–'}</td></tr>`}).join('');
+  {const ps=[...new Set(rows.map(a=>a.pid))];const v=(pid,pt)=>{const a=rows.find(x=>x.pid===pid&&x.pt===pt);return a&&a.cal?a.len/a.cal:null};
+    const mx=Math.max(0,...ps.flatMap(pid=>['U','L'].map(pt=>v(pid,pt)||0)));
+    if(!ps.length||!mx){$('#rtChart').innerHTML=''}else{const W=520,lw=78,rw=44,bh=11,gap=3,gh=2*bh+gap+12,H=ps.length*gh+18,sx=x=>x/mx*(W-lw-rw);
+      const step=mx>4?1:mx>2?0.5:mx>1?0.25:0.1;let g='';for(let t=0;t<=mx+1e-9;t+=step){const x=lw+sx(t);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-16}" stroke="var(--line)"/><text x="${x}" y="${H-3}" text-anchor="middle" font-size="10" fill="var(--mute)">${+t.toFixed(2)}</text>`}
+      ps.forEach((pid,i)=>{const p=pat(pid),y=i*gh+4;g+=`<rect x="0" y="${y+bh-5}" width="9" height="9" rx="2" fill="${esc(p?.color||'#ccc')}"/><text x="13" y="${y+bh+3}" font-size="12" fill="var(--ink)">${esc(p?.code||'?')}</text>`;
+        ['U','L'].forEach((pt,j)=>{const val=v(pid,pt),yy=y+j*(bh+gap);if(val==null){g+=`<text x="${lw+2}" y="${yy+bh-2}" font-size="10" fill="var(--mute)">${PART[pt]} 기록 없음</text>`;return}
+          const w=Math.max(1,sx(val));g+=`<rect x="${lw}" y="${yy}" width="${w}" height="${bh}" rx="2" fill="var(--${pt==='U'?'up':'lo'})"><title>${esc(p?.code||'')} ${PART[pt]} ${val.toFixed(2)} m/일</title></rect><text x="${lw+w+4}" y="${yy+bh-2}" font-size="11" fill="var(--ink)">${val.toFixed(2)}</text>`})});
+      $('#rtChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="패턴별 상반 하반 일평균 굴진 속도" style="display:block;font-family:inherit">${g}</svg>`}}
   $('#rtb').innerHTML=out||'<tr><td colspan="8" class="mute">패턴 구간과 시공 기록이 쌓이면 계산됩니다</td></tr>';
   const none=all.filter(a=>!a.len&&a.rem>0.05&&a.pt==='U').sort((a,b)=>order.indexOf(a.pid)-order.indexOf(b.pid));
   $('#rtNone').textContent=none.length?'아직 실적이 없는 패턴의 남은 연장(상반): '+none.map(a=>`${pat(a.pid)?.code||'?'} ${m1(a.rem)}m`).join(', '):'';
