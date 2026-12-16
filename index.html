@@ -73,13 +73,6 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 .stot{font-size:12px;opacity:.8;margin-left:6px;font-weight:400}
 .seg3 button+button{border-left:1px solid var(--line)}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg3 button[data-dpart=U][aria-pressed=true]{background:var(--up);color:#fff}.seg3 button[data-dpart=L][aria-pressed=true]{background:var(--lo);color:#fff}
-.ptitle{display:none}
-@media print{@page{size:A3 landscape;margin:8mm}
-  html,body{background:#fff!important}body *{visibility:hidden}
-  #ptitle,#ptitle *,#dv,#dv *{visibility:visible}
-  #ptitle{display:block;position:absolute;left:0;top:0;font:600 14pt "IBM Plex Sans KR",system-ui,sans-serif;color:#000}
-  #dv{position:absolute!important;left:0;top:10mm;border:1px solid #999!important;border-radius:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #dtip,#pop,#dload{display:none!important}}
 .dv{position:relative;height:clamp(320px,56vh,600px);background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .dv svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #dbg .lines path,.nss{vector-effect:non-scaling-stroke}#dbg .lines path{stroke-width:.6px}
@@ -112,9 +105,7 @@ td.pt,td.pt .s{white-space:nowrap}@media(min-width:601px){.stack td.memo{max-wid
       <div class="seg3" role="group" aria-label="상반 하반"><button type="button" data-dpart="U" aria-pressed="true">상반</button><button type="button" data-dpart="L">하반</button></div>
       <select id="djump" aria-label="막장으로 이동"></select>
       <div class="seg3" role="group" aria-label="확대"><button type="button" id="zout" aria-label="축소">−</button><button type="button" id="zin" aria-label="확대">+</button><button type="button" id="zall">전체</button></div>
-      <button type="button" class="btn sm" id="dprint" title="지금 보이는 도면을 인쇄하거나 PDF로 저장">인쇄·PDF</button>
     </div></div>
-  <div id="ptitle" class="ptitle"></div>
   <div class="dv" id="dv"><svg id="dsvg" preserveAspectRatio="none" role="img" aria-label="굴착작업현황 도면"><g id="dbg"></g><g id="dov"></g></svg><div id="dlab" class="dlab"></div><div id="dtip" class="tip" hidden></div><div id="pop" class="pop" hidden></div><div id="dload" class="dload">도면 불러오는 중…</div></div>
   <p class="mute" style="font-size:14px">도면의 <b>지보 작업사항</b> 줄에서 상반(위 칸)이나 하반(아래 칸)을 누르면, 현재 막장부터 누른 지보 위치까지를 오늘 설치한 지보로 입력합니다. 끌면 이동하고, 휠·두 손가락·버튼으로 확대해요. 주황색은 상반, 파란색은 하반이고 오늘 입력한 것은 더 진하게 보여요.</p>
   <div id="today" class="today"></div>
@@ -241,7 +232,7 @@ let itrBusy=false,itrT=0;function fillItr(){clearTimeout(itrT);itrT=setTimeout(f
 async function fillItrNow(){if(itrBusy||!db||!canWrite||!recsFresh)return;const ch=planItr();if(!ch.length)return;itrBusy=true;
   try{for(const x of ch){itrDone.add(x.r.id);await db.collection('records').doc(x.r.id).update({itr:x.n})}toast(`검측서 번호 ${ch.length}건을 시공일 순서대로 자동 기입했습니다`)}catch(err){toast(errText(err))}finally{itrBusy=false}}
 /* 입력 폼의 '실제 패턴': 기록 구간을 설정의 변경 구간으로 등록(rid로 기록과 연결) */
-function patChg(a,b,rid){const pid=$('#fPat').value;if(!pid)return null;const lo=Math.min(a,b),hi=Math.max(a,b);return{id:'c'+uid(),from:lo,to:hi,pid,spacing:null,spacingL:null,reason:'시공 기록 입력에서 변경',date:fDate.value||'',rid}}
+function patChg(a,b,rid,pid=$('#fPat').value,date=fDate.value){if(!pid)return null;const lo=Math.min(a,b),hi=Math.max(a,b);return{id:'c'+uid(),from:lo,to:hi,pid,spacing:null,spacingL:null,reason:'시공 기록 입력에서 변경',date:date||'',rid}}
 function withPat(a,b,fn){const c=patChg(a,b,'_tmp');if(!c)return fn();const keep=cfg.changes;cfg.changes=[...keep.filter(x=>x.rid!==editId),c].sort((x,y)=>x.from-y.from);try{return fn()}finally{cfg.changes=keep}}
 async function syncPatChg(rid,c){const list=cfg.changes.filter(x=>x.rid!==rid);if(c)list.push(c);if(!c&&list.length===cfg.changes.length)return;list.sort((x,y)=>x.from-y.from);await db.doc('config/main').update({changes:list})}
 const auxPos=r=>r.aux&&r.part==='U'?(Array.isArray(r.auxAt)&&r.auxAt.length?r.auxAt.map(Number).filter(Number.isFinite):[r.from]):[];
@@ -624,10 +615,6 @@ $('#zout').onclick=()=>{const r=dv.getBoundingClientRect();zoomAt({...vb},1.6,r.
 $('#zall').onclick=()=>{const S=SH?.[sheet];if(!S)return;viewAt(S.W/2,S.H/2,dv.clientWidth/S.W)};
 $('#djump').onchange=e=>{const f=faceById(e.target.value);if(f)focusFace(f,10)};
 document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>loadSheet(b.dataset.sheet));
-/* 인쇄·PDF: 화면에 보이는 도면(확대 상태 그대로)을 A3 가로 한 장에 맞춰 인쇄 */
-$('#dprint').onclick=()=>{const nm=document.querySelector(`[data-sheet="${sheet}"]`)?.firstChild?.textContent||'';$('#ptitle').textContent=`굴착작업현황 ${nm} · ${today()} 기준`;window.print()};
-addEventListener('beforeprint',()=>{const w=dv.clientWidth,h=dv.clientHeight;if(!w)return;const pw=1520,ph=1000;const z=Math.min(pw/w,ph/h);dv.style.width=w+'px';dv.style.height=h+'px';dv.style.zoom=z});
-addEventListener('afterprint',()=>{dv.style.zoom='';dv.style.width='';dv.style.height=''});
 document.querySelectorAll('[data-dpart]').forEach(b=>b.onclick=()=>{dpart=b.dataset.dpart;document.querySelectorAll('[data-dpart]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
 let lastPpm=9,autoFocus=true;
 const dro=new ResizeObserver(()=>{if(!vb)return;viewAt(vb.x+vb.w/2,vb.y+vb.h/2,lastPpm)});dro.observe(dv);
@@ -648,6 +635,7 @@ function tapAt(e){if(!SH)return;dtip.hidden=true;const p=toSvg(e);const pt=partA
   pop.innerHTML=`<h3>${esc(f.name)} · <span style="color:var(--${pt==='U'?'up':'lo'})">${PART[pt]}</span></h3><p>${sta(h)} → <span class="big">${sta(v)}</span></p><p class="mute">${m1(Math.abs(v-h))}m · ${c.ps.map(p=>esc(p.code)).join(', ')||'패턴 미지정'}</p>${w}
    <div class="row2"><label>시공일<input type="date" id="pDate" value="${today()}"></label><label>지보 수(본)<input type="number" id="pCnt" min="0" step="1" value="${n||c.count}"></label></div>
    ${pt==='U'?`<label class="chk" style="margin-top:6px"><input type="checkbox" id="pAux" onchange="document.getElementById('pAuxNL').hidden=!this.checked"><span>${esc(ax?ax.name:'강관 보강')} 시공 (${sta(h)}에서)</span></label><label id="pAuxNL" hidden>강관 본수 (실제)<input type="number" id="pAuxN" min="0" step="1" placeholder="${ax?.n?'설계 '+ax.n+'본':'설계값'}"></label>`:''}
+   <label>실제 패턴<select id="pPat"><option value="">설계대로${c.ps[0]?' ('+esc(c.ps[0].code)+')':''}</option>${cfg.patterns.map(p=>`<option value="${esc(p.id)}">${esc(p.code||'(이름 없음)')}</option>`).join('')}</select></label>
    <label>검측서 번호<input type="number" id="pItr" min="1" step="1" placeholder="자동"></label>
    <label>메모<input id="pMemo" maxlength="200" autocomplete="off"></label>
    <div class="acts"><button class="btn pri sm" type="button" data-ps>저장</button><button class="btn sm" type="button" data-pc>취소</button></div><p class="msg" id="pMsg"></p>`;placePop(e)}
@@ -658,7 +646,7 @@ pop.addEventListener('click',async e=>{const t=e.target;
   if(t.closest('[data-ps]')&&popCtx){if(!db){$('#pMsg').textContent='저장소에 연결되지 않았습니다.';return}
     const{f,pt,from,to}=popCtx;const date=$('#pDate').value;if(!date){$('#pMsg').textContent='시공일을 넣어 주세요.';return}
     const rec={face:f.id,part:pt,date,from,to,count:Math.max(0,Math.round(+$('#pCnt').value||0)),aux:!!$('#pAux')?.checked,memo:$('#pMemo').value.trim(),at:new Date().toISOString(),src:'dwg'};{const v=$('#pItr').value;if(v!=='')rec.itr=Math.round(+v)}if(rec.aux)rec.auxAt=[from];const an=$('#pAuxN')?.value;if(rec.aux&&an)rec.auxN=Math.max(0,Math.round(+an));
-    t.disabled=true;try{await db.collection('records').doc().set(rec);pop.hidden=true;toast(`${f.name.split(' ')[0]} ${PART[pt]} ${sta(from)}→${sta(to)} · ${rec.count}본 저장`)}catch(err){$('#pMsg').textContent=errText(err)}finally{t.disabled=false}}});
+    t.disabled=true;try{const rid=Date.now().toString(36)+uid()+uid();await db.collection('records').doc(rid).set(rec);await syncPatChg(rid,patChg(from,to,rid,$('#pPat').value,date));pop.hidden=true;toast(`${f.name.split(' ')[0]} ${PART[pt]} ${sta(from)}→${sta(to)} · ${rec.count}본 저장`)}catch(err){$('#pMsg').textContent=errText(err)}finally{t.disabled=false}}});
 
 /* ---------- 설계 패턴 바뀌는 지점 ---------- */
 let cSheet=(()=>{try{return localStorage.getItem('csheet')||localStorage.getItem('tsheet')||'B'}catch{return 'B'}})();
