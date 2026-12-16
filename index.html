@@ -78,7 +78,7 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 #dbg .lines path,.nss{vector-effect:non-scaling-stroke}#dbg .lines path{stroke-width:.6px}
 #dbg text,#dov text{font-family:"IBM Plex Sans KR",system-ui,sans-serif}
 .dload{position:absolute;inset:0;display:grid;place-items:center;color:#555;background:#fff}
-.dlab .nti{pointer-events:auto;cursor:pointer;width:22px;height:22px;line-height:20px;border-radius:50%;background:#7b2cbf;color:#fff;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dlab .nti{pointer-events:auto;cursor:pointer;width:22px;height:22px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .dlab .nt{pointer-events:auto;cursor:pointer;z-index:3;white-space:normal!important;font:600 12px/1.35 system-ui,sans-serif;color:#4a1a7a;background:rgba(255,255,255,.95);border:1.5px solid #7b2cbf;border-radius:6px;padding:4px 6px}
 .dlab{position:absolute;inset:0;pointer-events:none;overflow:hidden}.dlab span{position:absolute;transform:translateX(-50%);white-space:nowrap;line-height:1.15;text-align:center}.dlab .sq{font:700 12px/1.15 system-ui,sans-serif;color:#111;background:rgba(255,255,255,.92);border-radius:4px;padding:1px 3px}.dlab .sq small{display:block;font-weight:600;font-size:10px;color:#333}.dlab .ax{font:700 10px/1 system-ui,sans-serif;color:#fff;background:#7a1fa2;border-radius:3px;padding:2px 3px}.dlab .st{font:600 13px/1 system-ui,sans-serif;color:#222;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);background:rgba(255,255,255,.85);padding:2px 0;border-radius:2px}.dlab .hd{font:800 13px/1.2 system-ui,sans-serif;background:rgba(255,255,255,.9);padding:1px 4px;border-radius:4px;transform:none}
 .dv .tip{color:#fff;background:#15181b}
@@ -579,7 +579,7 @@ function placeLabels(){if(!dlab)return;if(!vb||!SH||!SH[sheet]){dlab.innerHTML='
      for(const l of ls)delete l.k}}
   for(const c of cfg.notes||[]){const x1=X(c.to);if(x1<-20||X(c.from)>W+20)continue;
     for(const pt of['U','L']){const[,b1]=bandOf(pt);const y=Y(b1)-12;if(y<-20||y>H)continue;const key=c.id+'|'+pt;
-      h+=`<span class="nti" data-note="${esc(key)}" style="left:${x1}px;top:${y}px" title="${esc(c.text)}" aria-label="메모 열기"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z" fill="#fff"/></svg></span>`;
+      h+=`<span class="nti" data-note="${esc(key)}" style="left:${x1}px;top:${y}px" title="${esc(c.text)}" aria-label="메모 열기"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z" fill="#7b2cbf" stroke="#fff" stroke-width="1" stroke-linejoin="round"/></svg></span>`;
       if(noteOpen.has(key)){const wd=Math.min(260,W-8),lx=Math.min(Math.max(x1,wd/2+4),W-wd/2-4);h+=`<span class="nt" data-note="${esc(key)}" style="left:${lx}px;bottom:${H-y+4}px;width:${wd}px"><b>${sta(c.from)} ~ ${sta(c.to)}</b><br>${esc(c.text)}<br><small>눌러서 닫기</small></span>`}}}
   for(const l of HL){const x=X(l.v);if(x<-200||x>W+200)continue;const[b0,b1]=bandOf(l.pt);const y=l.pt==='U'?Y(b0)-38:Y(b1)+8;
     h+=`<span class="hd" style="left:${l.d>0?x+4:x-4}px;top:${y}px;${l.d>0?'':'transform:translateX(-100%);'}color:${l.pt==='U'?'#b3420a':'#174a99'}">${esc(l.t)}</span>`}
