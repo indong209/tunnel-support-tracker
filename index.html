@@ -78,7 +78,8 @@ th{font-weight:500;color:var(--mute);font-size:14px;white-space:nowrap}td.n,th.n
 #dbg .lines path,.nss{vector-effect:non-scaling-stroke}#dbg .lines path{stroke-width:.6px}
 #dbg text,#dov text{font-family:"IBM Plex Sans KR",system-ui,sans-serif}
 .dload{position:absolute;inset:0;display:grid;place-items:center;color:#555;background:#fff}
-.dlab .nt{white-space:normal!important;font:600 12px/1.35 system-ui,sans-serif;color:#4a1a7a;background:rgba(255,255,255,.95);border:1.5px solid #7b2cbf;border-radius:6px;padding:4px 6px}
+.dlab .nti{pointer-events:auto;cursor:pointer;width:22px;height:22px;line-height:20px;border-radius:50%;background:#7b2cbf;color:#fff;font:700 12px/20px system-ui,sans-serif;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dlab .nt{pointer-events:auto;cursor:pointer;z-index:3;white-space:normal!important;font:600 12px/1.35 system-ui,sans-serif;color:#4a1a7a;background:rgba(255,255,255,.95);border:1.5px solid #7b2cbf;border-radius:6px;padding:4px 6px}
 .dlab{position:absolute;inset:0;pointer-events:none;overflow:hidden}.dlab span{position:absolute;transform:translateX(-50%);white-space:nowrap;line-height:1.15;text-align:center}.dlab .sq{font:700 12px/1.15 system-ui,sans-serif;color:#111;background:rgba(255,255,255,.92);border-radius:4px;padding:1px 3px}.dlab .sq small{display:block;font-weight:600;font-size:10px;color:#333}.dlab .ax{font:700 10px/1 system-ui,sans-serif;color:#fff;background:#7a1fa2;border-radius:3px;padding:2px 3px}.dlab .st{font:600 13px/1 system-ui,sans-serif;color:#222;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);background:rgba(255,255,255,.85);padding:2px 0;border-radius:2px}.dlab .hd{font:800 13px/1.2 system-ui,sans-serif;background:rgba(255,255,255,.9);padding:1px 4px;border-radius:4px;transform:none}
 .dv .tip{color:#fff;background:#15181b}
 .setp{position:fixed;inset:0;z-index:50;overflow:auto;margin:0;padding-top:12px}.sethd{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;background:var(--panel);z-index:2;padding:8px 0}.sethd h2{margin:0}body.noscroll{overflow:hidden}
@@ -559,7 +560,7 @@ const sheetFor=f=>((f.start+f.end)/2<4550?'A':'B');
 const SX=v=>v+SH[sheet].off-SH[sheet].x0,SY=y=>SH[sheet].y1-y,XS=x=>x-SH[sheet].off+SH[sheet].x0;
 const bandOf=pt=>{const S=SH[sheet],b=S[pt];return[SY(b[1]),SY(b[0])]};
 function setVB(){if(!vb)return;dsvg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);if(dv.clientWidth)lastPpm=dv.clientWidth/vb.w;placeLabels()}
-let LBL=[],HL=[],STL=[];const dlab=document.getElementById('dlab');
+let LBL=[],HL=[],STL=[];const dlab=document.getElementById('dlab');const noteOpen=new Set();
 function placeLabels(){if(!dlab)return;if(!vb||!SH||!SH[sheet]){dlab.innerHTML='';return}const W=dv.clientWidth,H=dv.clientHeight,k=W/vb.w,px=0.8*k;
   const X=v=>(SX(v)-vb.x)*k,Y=y=>(y-vb.y)*k;let h='';
   const two=px>=26,clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -576,8 +577,9 @@ function placeLabels(){if(!dlab)return;if(!vb||!SH||!SH[sheet]){dlab.innerHTML='
      for(const l of ls){const x=X(l.v);if(x<-20||x>W+20||x-lx<fs+3)continue;lx=x;const room=pt==='U'?t0-22:H-t1-6;const full=`${sta(l.v)}(${l.d.slice(2).replace(/-/g,'.')})`;const txt=room>=full.length*cw+4?full:sta(l.v);
        h+=pt==='U'?`<span class="st" style="font-size:${fs}px;left:${x}px;bottom:${H-Math.max(t0-20,txt.length*cw+4)}px">${esc(txt)}</span>`:`<span class="st" style="font-size:${fs}px;left:${x}px;top:${t1+4}px">${esc(txt)}</span>`}
      for(const l of ls)delete l.k}}
-  for(const c of cfg.notes||[]){const x0=X(c.from),x1=X(c.to);if(x1<0||x0>W)continue;const[,b1]=bandOf('U');const l=Math.max(x0,4),r=Math.min(x1,W-4);const wd=Math.min(Math.max(r-l,260),W-8),cx=Math.min(Math.max((l+r)/2,wd/2+4),W-wd/2-4);
-    h+=`<span class="nt" style="left:${cx}px;top:6px;width:${wd}px"><b>${sta(c.from)} ~ ${sta(c.to)}</b><br>${esc(c.text)}</span>`}
+  for(const c of cfg.notes||[]){const x1=X(c.to);if(x1<-20||X(c.from)>W+20)continue;const[b0]=bandOf('U');const y=Math.max(Y(b0)-14,2),open=noteOpen.has(c.id);
+    h+=`<span class="nti" data-note="${esc(c.id)}" style="left:${x1}px;top:${y}px" title="${esc(c.text)}" aria-label="메모 열기">✎</span>`;
+    if(open){const wd=Math.min(260,W-8),lx=Math.min(Math.max(x1,wd/2+4),W-wd/2-4);h+=`<span class="nt" data-note="${esc(c.id)}" style="left:${lx}px;top:${y+22}px;width:${wd}px"><b>${sta(c.from)} ~ ${sta(c.to)}</b><br>${esc(c.text)}<br><small>눌러서 닫기</small></span>`}}
   for(const l of HL){const x=X(l.v);if(x<-200||x>W+200)continue;const[b0,b1]=bandOf(l.pt);const y=l.pt==='U'?Y(b0)-38:Y(b1)+8;
     h+=`<span class="hd" style="left:${l.d>0?x+4:x-4}px;top:${y}px;${l.d>0?'':'transform:translateX(-100%);'}color:${l.pt==='U'?'#b3420a':'#174a99'}">${esc(l.t)}</span>`}
   dlab.innerHTML=h}
@@ -658,6 +660,7 @@ function tapAt(e){if(!SH)return;dtip.hidden=true;const p=toSvg(e);const pt=partA
    <label>메모<input id="pMemo" maxlength="200" autocomplete="off"></label>
    <div class="acts"><button class="btn pri sm" type="button" data-ps>저장</button><button class="btn sm" type="button" data-pc>취소</button></div><p class="msg" id="pMsg"></p>`;placePop(e)}
 pop.addEventListener('pointerdown',e=>e.stopPropagation());
+dlab.addEventListener('pointerdown',e=>{if(e.target.closest('[data-note]'))e.stopPropagation()});dlab.addEventListener('click',e=>{const n=e.target.closest('[data-note]');if(!n)return;const id=n.dataset.note;noteOpen.has(id)?noteOpen.delete(id):noteOpen.add(id);placeLabels()});
 pop.addEventListener('click',async e=>{const t=e.target;
   if(t.closest('[data-pc]')){pop.hidden=true;return}
   const pe=t.closest('[data-pe]');if(pe){pop.hidden=true;const b=document.querySelector(`#tb [data-e="${CSS.escape(pe.dataset.pe)}"]`);if(b)b.click();return}
