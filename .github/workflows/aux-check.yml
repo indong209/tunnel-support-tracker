@@ -15,8 +15,10 @@ jobs:
           U,K=os.environ['URL'],os.environ['KEY'];H={'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'}
           get=lambda q:json.load(urllib.request.urlopen(urllib.request.Request(f"{U}/rest/v1/docs?{q}",headers=H)))
           cfg=get('path=eq.config/main&select=data')[0]['data']
-          notes=[n for n in cfg.get('notes',[]) if n.get('id')!='n_rb1']
-          notes.append({'id':'n_rb1','from':5267.3,'to':5286.1,'text':'보강 록볼트 빼고 시스템 록볼트만 막장당 4개 시공 (좌우 대칭)'})
+          notes=[n for n in cfg.get('notes',[]) if n.get('id') not in ('n_rb1','n_rb2')]
+          t='이 칸 록볼트부터 보강 록볼트 빼고 시스템 록볼트만 막장당 4개 시공'
+          notes.append({'id':'n_rb1','from':5267.3,'to':5268.1,'text':'4-2구간: '+t})
+          notes.append({'id':'n_rb2','from':5292.1,'to':5292.9,'text':'5구간(대칭): '+t})
           cfg['notes']=sorted(notes,key=lambda n:n['from'])
           req=urllib.request.Request(f"{U}/rest/v1/docs?path=eq.config/main",data=json.dumps({'data':cfg}).encode(),headers={**H,'Prefer':'return=representation'},method='PATCH')
           out=json.load(urllib.request.urlopen(req))[0]['data']
