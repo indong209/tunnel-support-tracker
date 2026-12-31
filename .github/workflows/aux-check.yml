@@ -16,29 +16,13 @@ jobs:
           def req(m,q,body=None,extra={}):
             r=urllib.request.Request(f"{U}/rest/v1/docs?{q}",data=None if body is None else json.dumps(body).encode(),headers={**H,**extra},method=m)
             t=urllib.request.urlopen(r).read();return json.loads(t) if t else None
-          L=json.load(open('ledger3.json'))
-          cur={};i=0
-          while True:
-            rows=req('GET',f'coll=eq.records&select=path,data&order=path&offset={i}&limit=1000')
-            for r in rows: cur[r['path'][8:]]=r['data']
-            if len(rows)<1000:break
-            i+=1000
-          print('TOTAL',len(cur))
-          for k,v in cur.items():
-            if v.get('face') in('f2','f3'): print('BACKUP',k,json.dumps(v,ensure_ascii=False))
-          tmpl=next(v for k,v in cur.items() if k.startswith('sup3_'))
-          print('TMPL',json.dumps(tmpl,ensure_ascii=False))
-          now=datetime.datetime.utcnow().isoformat()+'Z';up=[];nn=nu=0
-          for r in L['rows']:
-            id=r.pop('id');c=cur.get(id)
-            if c:
-              d={**c,**r}
-              if abs(c['from']-r['from'])>.005 or abs(c['to']-r['to'])>.005: print('GEOM',id,c['from'],c['to'],'->',r['from'],r['to'])
-              if d!=c: up.append({'path':'records/'+id,'coll':'records','data':d,'updated_at':now});nu+=1
-            else:
-              d={'src':tmpl.get('src','CPMS-지보'),'createdAt':now,**r};up.append({'path':'records/'+id,'coll':'records','data':d,'updated_at':now});nn+=1;print('NEW',id,json.dumps(r))
-          for i in range(0,len(up),100): req('POST','on_conflict=path',up[i:i+100],{'Prefer':'resolution=merge-duplicates'})
-          for id in L['del']:
-            if id in cur: req('DELETE','path=eq.records/'+id);print('DEL',id)
-          print('UPDATED',nu,'NEW',nn)
+          ids=[l.split()[1] for l in open('new.txt')]
+          up=[]
+          for id in ids:
+            d=req('GET',f'path=eq.records/{id}&select=data')[0]['data']
+            at=d.pop('createdAt',None) or d.get('at')
+            d={'count':1,'aux':False,'memo':'',**d,'at':at}
+            up.append({'path':'records/'+id,'coll':'records','data':d})
+          req('POST','on_conflict=path',up,{'Prefer':'resolution=merge-duplicates'})
+          print('PATCHED',len(up),json.dumps(up[0]['data'],ensure_ascii=False))
           PY
