@@ -609,7 +609,7 @@ function drawOv(){if(!SH||!SH[sheet]||!dbg.firstChild)return;const S=SH[sheet],t
   for(const f of cfg.faces.filter(f=>sheetFor(f)===sheet)){const d=dirOf(f);
     for(const pt of['U','L']){const[b0,b1]=bandOf(pt),col=pt==='U'?'#e2560b':'#1d5bb8';const rs=recs.filter(r=>r.face===f.id&&r.part===pt);
       for(const r of rs){o+=`<rect x="${SX(Math.min(r.from,r.to))}" y="${b0}" width="${Math.abs(r.to-r.from)}" height="${b1-b0}" fill="${col}" fill-opacity="${r.date===td?.8:.35}"/>`}
-      for(const r of rs)STL.push({v:r.to,pt,d:r.date});
+      for(const r of rs)STL.push({v:sheet==='A'?r.from:r.to,pt,d:r.date});
       for(const r of rs){for(const p of auxPos(r))LBL.push({v:p,pt,aux:true,al:auxLabel(r)})}
       const h=headOf(f,pt).sta;
       if(rs.length){const tk=S.ticks[pt].filter(t=>(t-f.start)*d>=-0.02&&(h-t)*d>=-0.02);if(tk.length)o+=`<path d="${tk.map(t=>`M${SX(t)} ${b0}V${b1}`).join('')}" stroke="${pt==='U'?'#8a2f00':'#0c3577'}" class="nss" stroke-width="1.6"/>`}
